@@ -1,0 +1,19 @@
+% g1 -- généré par gen_gamme.py, ne pas éditer à la main
+\begin{tikzpicture}
+\begin{axis}[bodeG,xmode=log,xmin=0.1,xmax=10000.0,ymin=-60,ymax=40,ytick distance=20,name=g]
+  \addplot[courbe] table[x=w,y=g]{data/g1.dat};
+\ifcorrige
+  \addplot[cor,dashed] table[x=w,y=g]{data/g1_asym.dat};
+  \draw[cor,densely dotted] (axis cs:99.5,-60)--(axis cs:99.5,0); \node[pt] at (axis cs:99.5,0){};
+  \node[corlab,anchor=south west] at (axis cs:99.5,0){$\omega_{c0}\approx99$};
+\fi
+\end{axis}
+\begin{axis}[bodeP,xmode=log,xmin=0.1,xmax=10000.0,ymin=-180,ymax=0,at={(g.south west)},anchor=north west,yshift=-2mm]
+  \addplot[courbe] table[x=w,y=p]{data/g1.dat};
+  \draw[ref] (axis cs:0.1,-180)--(axis cs:10000.0,-180);
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:99.5,0)--(axis cs:99.5,-84.26);
+  \draw[corarr] (axis cs:99.5,-180)--(axis cs:99.5,-84.26) node[corlab,midway,right]{$M_\varphi\approx96$°};
+\fi
+\end{axis}
+\end{tikzpicture}

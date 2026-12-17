@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khôlle 2 : chariot soumis à un effort résistant</title>
+<style>
+  :root { --bleu:#00468c; --rouge:#b3261e; --orange:#c76a00; --vert:#1b7a3c; --gris:#5b6470; --fond:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#1d2430; background:var(--fond); }
+  header { background:var(--bleu); color:#fff; padding:10px 18px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; font-weight:600; }
+  header span { font-size:13px; opacity:.85; }
+  main { display:grid; grid-template-columns: 330px 1fr; gap:14px; padding:14px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:12px 14px; }
+  .panel h2 { font-size:14px; margin:0 0 8px; color:var(--bleu); text-transform:uppercase; letter-spacing:.03em; }
+  .panel + .panel { margin-top:12px; }
+  label.row { display:grid; grid-template-columns: 92px 1fr 62px; align-items:center; gap:8px; font-size:13px; margin:5px 0; }
+  label.row output { font-variant-numeric: tabular-nums; text-align:right; font-size:13px; }
+  input[type=range] { width:100%; }
+  .seg { display:flex; border:1px solid #c9ced6; border-radius:6px; overflow:hidden; margin:4px 0 8px; }
+  .seg button { flex:1; border:0; background:#fff; padding:6px 4px; font-size:13px; cursor:pointer; border-right:1px solid #c9ced6; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--bleu); color:#fff; }
+  .chk { font-size:13px; display:flex; gap:6px; align-items:center; margin:4px 0; }
+  .presets { display:flex; flex-wrap:wrap; gap:5px; }
+  .presets button { font-size:12px; padding:4px 7px; border:1px solid #c9ced6; background:#fff; border-radius:5px; cursor:pointer; }
+  .presets button:hover { border-color:var(--bleu); color:var(--bleu); }
+  .btn { font-size:12px; padding:5px 8px; border:1px solid var(--bleu); color:var(--bleu); background:#fff; border-radius:5px; cursor:pointer; margin-top:4px; }
+  .tf { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size:15px; background:#f2f5fa; padding:6px 8px; border-radius:6px; margin:6px 0; line-height:1.5; }
+  .plots { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 1300px) { .plots { grid-template-columns: 1fr; } }
+  canvas { width:100%; height:300px; display:block; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
+  .kpi { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:8px 10px; }
+  .kpi .l { font-size:12px; color:var(--gris); }
+  .kpi .v { font-size:19px; font-weight:600; font-variant-numeric: tabular-nums; margin-top:2px; }
+  .kpi .s { font-size:11px; margin-top:2px; }
+  .ok { color:var(--vert); } .ko { color:var(--rouge); } .warn { color:var(--orange); }
+  .explain { font-size:14px; line-height:1.5; }
+  .explain p { margin:6px 0; }
+  .explain .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:10px; background:#e9eef6; color:var(--bleu); margin-right:4px; }
+  .legend { font-size:12px; color:var(--gris); display:flex; gap:14px; flex-wrap:wrap; margin-top:4px; }
+  .legend i { display:inline-block; width:18px; height:0; border-top:3px solid; vertical-align:middle; margin-right:4px; }
+  .legend i.d { border-top-style:dashed; }
+  table.poles { font-size:13px; border-collapse:collapse; width:100%; }
+  table.poles td { padding:2px 4px; border-bottom:1px solid #eef0f3; font-variant-numeric: tabular-nums; }
+  small.note { color:var(--gris); font-size:12px; display:block; margin-top:4px; }
+</style>
+<style>
+  .crit { font-size:13px; display:grid; grid-template-columns: 1fr auto; gap:2px 10px; }
+  .crit .ok, .crit .ko { font-weight:600; text-align:right; }
+  .ref { color:#8a94a3; }
+  select { font-size:13px; padding:3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Khôlle 2 : chariot soumis à un effort résistant</h1>
+  <span>Rejet d'une perturbation : correcteur P ou PI</span>
+</header>
+<main>
+<div>
+  <div class="panel">
+    <h2>Scénarios de la khôlle</h2>
+    <div class="presets" id="presets"></div>
+  </div>
+  <div class="panel">
+    <h2>Système</h2>
+    <div class="tf" id="tfH"></div>
+    <small class="note" id="sysNote"></small>
+  </div>
+  <div class="panel">
+    <h2>Correcteur</h2>
+    <div class="seg" id="segCorr"></div>
+    <div id="params"></div>
+    <div id="btns"></div>
+    <div class="tf" id="tfC"></div>
+  </div>
+  <div class="panel">
+    <h2>Sollicitation</h2>
+    <div class="seg" id="segIn"></div>
+    <label class="row"><span>Durée (s)</span><input type="range" id="tmax"><output id="otmax"></output></label>
+  </div>
+  <div class="panel">
+    <h2>Affichage</h2>
+    <label class="chk"><input type="checkbox" id="asym" checked> Asymptotes de Bode</label>
+    <label class="chk"><input type="checkbox" id="showC"> Bode du correcteur seul</label>
+    <label class="chk"><input type="checkbox" id="marg" checked> Marges sur les courbes</label>
+    <button class="btn" id="btnRef">Figer les courbes actuelles (comparaison)</button>
+    <button class="btn" id="btnClr">Effacer la comparaison</button>
+  </div>
+</div>
+
+<div>
+  <div class="kpis" id="kpis"></div>
+  <div class="plots">
+    <div class="panel"><h2>Bode de la FTBO : gain</h2><canvas id="cG" height="300"></canvas><div class="legend" id="legB"></div></div>
+    <div class="panel"><h2 id="tS">Réponse temporelle</h2><canvas id="cS" height="300"></canvas><div class="legend" id="legS"></div></div>
+    <div class="panel"><h2>Bode de la FTBO : phase</h2><canvas id="cP" height="300"></canvas></div>
+    <div class="panel"><h2>Cahier des charges</h2><div class="crit" id="crit"></div>
+      <h2 style="margin-top:12px">Ce qu'il faut retenir</h2><div class="explain" id="explain"></div>
+      <h2 style="margin-top:12px">Pôles de la boucle fermée</h2><table class="poles" id="poles"></table></div>
+  </div>
+</div>
+</main>
+
+<script>
+"use strict";
+const CFG = {
+  plant:{ K:10, nInt:1, pl:[0.1] },
+  tfH:"H(p) = <b>10 / [p (1 + 0,1p)]</b><br>perturbation : k<sub>f</sub>·F<sub>r</sub> soustrait en entrée de H(p), k<sub>f</sub> = 0,01 V/N",
+  note:"L'intégrateur de H(p) est placé après la perturbation : il ne la rejette pas. Celui du PI est placé avant.",
+  corrs:["P","PI"], init:{ Kp:1, Ti:1 },
+  ranges:{ Kp:[0.1,20,0.1,1], Ti:[0.02,5,0.01,2] },
+  inputs:[ { id:"pert", label:"Effort F_r = 100 N", kind:"pert", A:100, kf:0.01, tmax:4, title:"Réponse à un échelon d'effort de 100 N (consigne nulle)", ylabel:"x (mm)", unit:"mm" },
+           { id:"step", label:"Échelon 10 mm", kind:"step", A:10, tmax:2, title:"Réponse à un échelon de consigne de 10 mm", ylabel:"x (mm)", unit:"mm" } ],
+  tmaxMax:20, wmin:0.01, wmax:1000, gmin:-80, gmax:100, pmin:-200, pmax:0,
+  buttons:[ { label:"T<sub>i</sub> = 10/ω<sub>c0dB</sub> (règle pratique)", corr:"PI", run:s => { s.Ti = 10/(10*s.Kp*0.79); } } ],
+  presets:[ ["Q2 : P, K_p = 1", { corr:"P", Kp:1, input:"pert" }],
+            ["Q3 : P, K_p = 10", { corr:"P", Kp:10, input:"pert" }],
+            ["Q4/Q5 : PI, T_i = 1 s", { corr:"PI", Kp:1, Ti:1, input:"pert" }],
+            ["Q9 : PI, T_i = 0,1 s (limite)", { corr:"PI", Kp:1, Ti:0.1, input:"pert", tmax:4 }],
+            ["PI, T_i = 0,3 s", { corr:"PI", Kp:1, Ti:0.3, input:"pert" }],
+            ["PI, T_i = 3 s", { corr:"PI", Kp:1, Ti:3, input:"pert", tmax:12 }] ],
+  cdc:[ { label:"Erreur statique nulle (échelon)", test:A => A.stable && A.se.cls >= 1 },
+        { label:"Écart final nul sous l'effort de 100 N", test:A => A.stable && A.se.pertFinal === 0 },
+        { label:"Marge de phase ≥ 45°", test:A => A.stable && A.m.Mphi >= 45 } ],
+  tips:[ (A,s) => A.r.inp.kind === "pert" ? `<span class="tag">Perturbation</span>Écart final théorique : ` + (corrF(s).nInt ? "nul (intégrateur dans le correcteur, en amont de l'effort)." : `−k<sub>f</sub>F<sub>0</sub>/K<sub>p</sub> = ${fmt(-1/s.Kp,2)} mm.`) : "",
+         (A,s) => s.corr === "PI" ? `<span class="tag">Stabilité</span>Condition a<sub>1</sub>a<sub>2</sub> > a<sub>0</sub>a<sub>3</sub> : T<sub>i</sub> > τ = 0,1 s. Ici T<sub>i</sub> = ${fmt(s.Ti,2)} s.` : "" ]
+};
+const DEG = 180/Math.PI;
+function roots(c) {
+  c = c.slice(); while (c.length > 1 && Math.abs(c[c.length-1]) < 1e-14) c.pop();
+  const n = c.length - 1; if (n < 1) return [];
+  const an = c[n], a = c.map(x => x/an);
+  let z = []; const R = 1 + Math.max(...a.slice(0, n).map(Math.abs));
+  for (let k = 0; k < n; k++) z.push([R*Math.cos(2*Math.PI*k/n + 0.4), R*Math.sin(2*Math.PI*k/n + 0.4)]);
+  const mul = (p,q) => [p[0]*q[0]-p[1]*q[1], p[0]*q[1]+p[1]*q[0]];
+  const div = (p,q) => { const d = q[0]*q[0]+q[1]*q[1]; return [(p[0]*q[0]+p[1]*q[1])/d, (p[1]*q[0]-p[0]*q[1])/d]; };
+  for (let it = 0; it < 600; it++) {
+    let delta = 0;
+    z = z.map((zi, i) => {
+      let num = [1, 0];                       // évaluation de Horner
+      num = [a[n], 0]; for (let k = n-1; k >= 0; k--) { num = mul(num, zi); num[0] += a[k]; }
+      let den = [1, 0];
+      z.forEach((zj, j) => { if (j !== i) den = mul(den, [zi[0]-zj[0], zi[1]-zj[1]]); });
+      const q = div(num, den); delta = Math.max(delta, Math.hypot(q[0], q[1]));
+      return [zi[0]-q[0], zi[1]-q[1]];
+    });
+    if (delta < 1e-12) break;
+  }
+  return z.map(r => [Math.abs(r[0]) < 1e-9 ? 0 : r[0], Math.abs(r[1]) < 1e-9 ? 0 : r[1]]);
+}
+function bisect(fn, lo, hi) { // fn change de signe entre lo et hi (log)
+  let flo = fn(lo);
+  for (let i = 0; i < 60; i++) { const mid = Math.sqrt(lo*hi), fm = fn(mid);
+    if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else hi = mid; }
+  return Math.sqrt(lo*hi);
+}
+function setupCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight || 300;
+  cv.width = w*dpr; cv.height = h*dpr; const ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w, h };
+}
+function plot(cv, o) {
+  const { ctx, w, h } = setupCanvas(cv);
+  const L = 52, R = 12, Tm = 10, B = 34, pw = w-L-R, ph = h-Tm-B;
+  const X = v => L + (o.xlog ? (Math.log10(v)-Math.log10(o.xmin))/(Math.log10(o.xmax)-Math.log10(o.xmin)) : (v-o.xmin)/(o.xmax-o.xmin)) * pw;
+  const Yp = v => Tm + (1 - (v-o.ymin)/(o.ymax-o.ymin)) * ph;
+  ctx.clearRect(0,0,w,h); ctx.font = "11px system-ui, sans-serif";
+  // grille
+  ctx.strokeStyle = "#e6e9ee"; ctx.lineWidth = 1; ctx.fillStyle = "#5b6470";
+  if (o.xlog) {
+    for (let d = Math.floor(Math.log10(o.xmin)); d < Math.log10(o.xmax); d++)
+      for (let m = 1; m < 10; m++) { const v = m*Math.pow(10,d); if (v < o.xmin || v > o.xmax) continue;
+        ctx.strokeStyle = m === 1 ? "#cfd5dd" : "#eef0f3"; ctx.beginPath(); ctx.moveTo(X(v),Tm); ctx.lineTo(X(v),Tm+ph); ctx.stroke();
+        if (m === 1) { ctx.textAlign = "center"; ctx.fillText(v >= 1 ? String(v) : v.toString(), X(v), Tm+ph+14); } }
+    ctx.textAlign = "center"; ctx.fillText(String(o.xmax), X(o.xmax)-8, Tm+ph+14);
+  } else {
+    for (let v = o.xmin; v <= o.xmax + 1e-9; v += o.xstep) { ctx.strokeStyle = "#e6e9ee";
+      ctx.beginPath(); ctx.moveTo(X(v),Tm); ctx.lineTo(X(v),Tm+ph); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(+v.toFixed(2), X(v), Tm+ph+14); }
+  }
+  for (let v = Math.ceil(o.ymin/o.ystep)*o.ystep; v <= o.ymax + 1e-9; v += o.ystep) {
+    ctx.strokeStyle = "#e6e9ee"; ctx.beginPath(); ctx.moveTo(L,Yp(v)); ctx.lineTo(L+pw,Yp(v)); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(+v.toFixed(1), L-5, Yp(v)+4);
+  }
+  ctx.strokeStyle = "#9aa3ae"; ctx.strokeRect(L, Tm, pw, ph);
+  ctx.textAlign = "center"; ctx.fillText(o.xlabel, L+pw/2, h-4);
+  ctx.save(); ctx.translate(12, Tm+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(o.ylabel, 0, 0); ctx.restore();
+  // repères
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tm, pw, ph); ctx.clip();
+  (o.hlines||[]).forEach(l => { ctx.strokeStyle = l.color; ctx.lineWidth = l.width||1.2; ctx.setLineDash(l.dash||[]);
+    ctx.beginPath(); ctx.moveTo(L, Yp(l.y)); ctx.lineTo(L+pw, Yp(l.y)); ctx.stroke(); });
+  (o.bands||[]).forEach(b => { ctx.fillStyle = b.color; ctx.fillRect(L, Yp(b.y2), pw, Yp(b.y1)-Yp(b.y2)); });
+  (o.series||[]).forEach(s => { ctx.strokeStyle = s.color; ctx.lineWidth = s.width||2; ctx.setLineDash(s.dash||[]);
+    ctx.beginPath(); let started = false;
+    s.x.forEach((xv,i) => { const yv = s.y[i]; if (!isFinite(yv)) { started = false; return; }
+      const px = X(xv), py = Yp(Math.max(o.ymin-1e3, Math.min(o.ymax+1e3, yv)));
+      if (!started) { ctx.moveTo(px,py); started = true; } else ctx.lineTo(px,py); });
+    ctx.stroke(); });
+  ctx.setLineDash([]);
+  (o.vlines||[]).forEach(l => { ctx.strokeStyle = l.color; ctx.lineWidth = 1.2; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(X(l.x), Yp(l.y1 ?? o.ymin)); ctx.lineTo(X(l.x), Yp(l.y2 ?? o.ymax)); ctx.stroke(); ctx.setLineDash([]);
+    if (l.label) { ctx.fillStyle = l.color; ctx.textAlign = "left"; ctx.fillText(l.label, X(l.x)+4, Yp(l.ly ?? o.ymax) + 12); } });
+  (o.arrows||[]).forEach(a => { ctx.strokeStyle = a.color; ctx.fillStyle = a.color; ctx.lineWidth = 2.2;
+    const x = X(a.x), y1 = Yp(a.y1), y2 = Yp(a.y2); ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke();
+    [[y1,y2],[y2,y1]].forEach(([p,q]) => { const s = q > p ? -1 : 1; ctx.beginPath(); ctx.moveTo(x, p);
+      ctx.lineTo(x-4, p+s*7); ctx.lineTo(x+4, p+s*7); ctx.closePath(); ctx.fill(); });
+    ctx.font = "bold 12px system-ui"; ctx.textAlign = "left";
+    ctx.fillText(a.label, x+7, (y1+y2)/2+4); ctx.font = "11px system-ui"; });
+  (o.texts||[]).forEach(t => { ctx.fillStyle = t.color; ctx.textAlign = t.align||"left"; ctx.font = t.font||"12px system-ui";
+    ctx.fillText(t.s, X(t.x), Yp(t.y)); });
+  ctx.restore();
+}
+
+
+
+// ======================= Modèle =======================
+const S = Object.assign({ corr: CFG.corrs[0], input: CFG.inputs[0].id, asym:true, showC:false, marg:true, tmax: CFG.inputs[0].tmax }, CFG.init);
+let REF = null;
+
+const CORR = {
+  P:   { name:"P", params:[["Kp","K<sub>p</sub>"]],
+         f: s => ({ K:s.Kp, nInt:0, z:[], pl:[], so2:[] }),
+         tf: s => `C(p) = K<sub>p</sub> = ${fmt(s.Kp,2)}` },
+  PI:  { name:"PI", params:[["Kp","K<sub>p</sub>"],["Ti","T<sub>i</sub> (s)"]],
+         f: s => ({ K:s.Kp/s.Ti, nInt:1, z:[s.Ti], pl:[], so2:[] }),
+         tf: s => `C(p) = K<sub>p</sub>(1 + T<sub>i</sub>p)/(T<sub>i</sub>p) : K<sub>p</sub> = ${fmt(s.Kp,2)}, T<sub>i</sub> = ${fmt(s.Ti,2)} s<br>cassure en 1/T<sub>i</sub> = ${fmt(1/s.Ti,2)} rad/s` },
+  AV:  { name:"Avance de phase", params:[["Kc","K<sub>c</sub>"],["a","a"],["T","T (s)"]],
+         f: s => ({ K:s.Kc, nInt:0, z:[s.a*s.T], pl:[s.T], so2:[] }),
+         tf: s => `C(p) = K<sub>c</sub>(1 + aTp)/(1 + Tp) : K<sub>c</sub> = ${fmt(s.Kc,2)}, a = ${fmt(s.a,1)}, T = ${fmt(s.T,3)} s<br>ω<sub>m</sub> = 1/(T√a) = ${fmt(1/(s.T*Math.sqrt(s.a)),1)} rad/s, φ<sub>m</sub> = arcsin((a−1)/(a+1)) = ${fmt(Math.asin((s.a-1)/(s.a+1))*DEG,1)}°` },
+  RET: { name:"Retard de phase", params:[["Kr","K<sub>r</sub>"],["b","b"],["Tr","T (s)"]],
+         f: s => ({ K:s.Kr, nInt:0, z:[s.Tr], pl:[s.b*s.Tr], so2:[] }),
+         tf: s => `C(p) = K<sub>r</sub>(1 + Tp)/(1 + bTp) : K<sub>r</sub> = ${fmt(s.Kr,1)}, b = ${fmt(s.b,1)}, T = ${fmt(s.Tr,2)} s<br>ω<sub>m</sub> = 1/(T√b) = ${fmt(1/(s.Tr*Math.sqrt(s.b)),2)} rad/s, φ<sub>min</sub> = −${fmt(Math.asin((s.b-1)/(s.b+1))*DEG,1)}°, gain HF K<sub>r</sub>/b = ${fmt(s.Kr/s.b,2)}` },
+};
+const plant = () => ({ K:CFG.plant.K, nInt:CFG.plant.nInt, z:[], pl:CFG.plant.pl.slice(), so2:(CFG.plant.so2||[]).slice() });
+const mulF = (A,B) => ({ K:A.K*B.K, nInt:A.nInt+B.nInt, z:A.z.concat(B.z), pl:A.pl.concat(B.pl), so2:A.so2.concat(B.so2) });
+const corrF = st => CORR[st.corr].f(st);
+const ftbo = st => mulF(corrF(st), plant());
+
+function freq(H, w) {
+  let m = 20*Math.log10(H.K) - 20*H.nInt*Math.log10(w), ph = -90*H.nInt;
+  for (const c of H.z)  { m += 10*Math.log10(1+c*c*w*w); ph += Math.atan(c*w)*DEG; }
+  for (const c of H.pl) { m -= 10*Math.log10(1+c*c*w*w); ph -= Math.atan(c*w)*DEG; }
+  for (const s of H.so2) { const u = w/s.w0; m -= 10*Math.log10((1-u*u)**2 + (2*s.xi*u)**2); ph -= Math.atan2(2*s.xi*u, 1-u*u)*DEG; }
+  return [m, ph];
+}
+function freqAsym(H, w) {
+  let m = 20*Math.log10(H.K) - 20*H.nInt*Math.log10(w), ph = -90*H.nInt;
+  for (const c of H.z)  if (c*w > 1) { m += 20*Math.log10(c*w); ph += 90; }
+  for (const c of H.pl) if (c*w > 1) { m -= 20*Math.log10(c*w); ph -= 90; }
+  for (const s of H.so2) if (w > s.w0) { m -= 40*Math.log10(w/s.w0); ph -= 180; }
+  return [m, ph];
+}
+const pmul = (a,b) => { const r = new Array(a.length+b.length-1).fill(0); a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y)); return r; };
+const padd = (a,b) => { const n = Math.max(a.length,b.length), r = []; for (let i=0;i<n;i++) r.push((a[i]||0)+(b[i]||0)); return r; };
+function polys(H) { // N/D en puissances croissantes
+  let N = [H.K], D = [1];
+  for (const c of H.z) N = pmul(N,[1,c]);
+  for (const c of H.pl) D = pmul(D,[1,c]);
+  for (const s of H.so2) D = pmul(D,[1,2*s.xi/s.w0,1/(s.w0*s.w0)]);
+  for (let i=0;i<H.nInt;i++) D = pmul(D,[0,1]);
+  return { N, D };
+}
+// simulation de N/D (strictement propre) soumis à u(t), forme compagne + RK4
+function simulate(N, D, u, tmax) {
+  while (D.length > 1 && Math.abs(D[D.length-1]) < 1e-15) D.pop();
+  const n = D.length-1, an = D[n], a = D.map(x=>x/an), b = N.map(x=>x/an); while (b.length < n) b.push(0);
+  const f = (x,uu) => { const dx = new Array(n); for (let i=0;i<n-1;i++) dx[i] = x[i+1];
+    let s = uu; for (let i=0;i<n;i++) s -= a[i]*x[i]; dx[n-1] = s; return dx; };
+  const out = x => { let s = 0; for (let i=0;i<n;i++) s += b[i]*x[i]; return s; };
+  const fastest = Math.max(...roots(D).map(r=>Math.hypot(r[0],r[1])), 1e-3);
+  const dt = Math.min(tmax/3000, 0.15/fastest), nS = Math.ceil(tmax/dt), every = Math.max(1, Math.floor(nS/1500));
+  let x = new Array(n).fill(0); const T = [0], Y = [0];
+  for (let k=1;k<=nS;k++) { const t = (k-1)*dt;
+    const k1 = f(x,u(t)), x2 = x.map((v,i)=>v+dt/2*k1[i]), k2 = f(x2,u(t+dt/2)), x3 = x.map((v,i)=>v+dt/2*k2[i]),
+          k3 = f(x3,u(t+dt/2)), x4 = x.map((v,i)=>v+dt*k3[i]), k4 = f(x4,u(t+dt));
+    x = x.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+    if (k % every === 0) { const y = out(x); T.push(k*dt); Y.push(y); if (Math.abs(y) > 1e4) break; } }
+  return { T, Y };
+}
+function response(st) {
+  const C = polys(corrF(st)), P = polys(plant()), inp = CFG.inputs.find(i => i.id === st.input);
+  const CL = padd(pmul(C.N,P.N), pmul(C.D,P.D));
+  let num, u, ref;
+  if (inp.kind === "pert") { num = pmul(pmul(P.N, C.D), [-inp.kf]); u = t => inp.A; ref = t => 0; }
+  else { num = pmul(C.N, P.N); u = inp.kind === "ramp" ? (t => inp.A*t) : (t => inp.A); ref = u; }
+  const r = simulate(num, CL.slice(), u, st.tmax);
+  r.ref = r.T.map(ref); r.err = r.T.map((t,i) => r.ref[i] - r.Y[i]); r.inp = inp; r.CL = CL;
+  return r;
+}
+const W = []; function setW() { W.length = 0; for (let i=0;i<=900;i++) W.push(Math.pow(10, Math.log10(CFG.wmin) + (Math.log10(CFG.wmax)-Math.log10(CFG.wmin))*i/900)); }
+function margins(H) {
+  const g = w => freq(H,w)[0], p = w => freq(H,w)[1] + 180;
+  let wc = null, w180 = null;
+  for (let i=1;i<W.length;i++) if (g(W[i-1]) > 0 && g(W[i]) <= 0) { wc = bisect(g, W[i-1], W[i]); break; }
+  for (let i=1;i<W.length;i++) { const a = p(W[i-1]), b = p(W[i]); if (Math.abs(a) > 1e-6 && Math.abs(b) > 1e-6 && (a>0) !== (b>0)) { w180 = bisect(p, W[i-1], W[i]); break; } }
+  const phc = wc ? freq(H,wc)[1] : null;
+  const flat = W.every(w => Math.abs(p(w)) < 1e-6);
+  return { wc, phc, Mphi: wc ? 180+phc : null, w180, MG: w180 ? -g(w180) : (flat ? 0 : Infinity), flat };
+}
+function indicators(r, stable, se) {
+  const inp = r.inp, n = r.T.length, res = {};
+  if (!stable) return res;
+  if (inp.kind === "step") {
+    const yf = inp.A; let ymax = -1e9; r.Y.forEach(y => { if (y > ymax) ymax = y; });
+    const yend = inp.A*(1 - se.eStep); res.D1 = Math.max(0,(ymax - yend)/Math.abs(yend || yf));
+    let t5 = null; for (let i=n-1;i>=0;i--) if (Math.abs(r.Y[i]-yend) > 0.05*Math.abs(yend)) { t5 = i < n-1 ? r.T[i+1] : null; break; }
+    res.t5 = t5; res.final = r.Y[n-1]; res.errFinal = yf - r.Y[n-1];
+  } else {
+    let emax = 0; r.err.forEach(e => { if (Math.abs(e) > Math.abs(emax)) emax = e; });
+    res.errFinal = r.err[n-1]; res.errMax = emax;
+    if (inp.tol) { let tt = 0; for (let i=n-1;i>=0;i--) if (Math.abs(r.err[i]) > inp.tol) { tt = i < n-1 ? r.T[i+1] : null; break; } res.tTol = tt; }
+  }
+  return res;
+}
+function staticErrors(st) {
+  const H = ftbo(st), n = H.nInt, K = H.K, out = {};
+  out.cls = n; out.K = K;
+  out.eStep = n === 0 ? 1/(1+K) : 0;          // relatif
+  out.eRamp = n === 0 ? Infinity : n === 1 ? 1/K : 0; // pour une pente unité
+  const Cf = corrF(st);
+  out.pertFinal = (Cf.nInt >= 1) ? 0 : (CFG.plant.nInt >= 1 ? -1/Cf.K : null); // × kf·F0
+  return out;
+}
+
+// ======================= Interface =======================
+const $ = id => document.getElementById(id);
+const fmt = (v, d=2) => v === null || v === undefined ? "—" : !isFinite(v) ? "∞" : (+v).toFixed(d).replace(".", ",");
+const COL = { main:"#00468c", ref:"#9aa3ae", corr:"#1b7a3c", asym:"#c76a00", marg:"#b3261e", cons:"#1d2430" };
+
+function buildUI() {
+  setW();
+  $("tfH").innerHTML = CFG.tfH; $("sysNote").innerHTML = CFG.note || "";
+  const seg = $("segCorr"); CFG.corrs.forEach(c => { const b = document.createElement("button"); b.dataset.v = c; b.textContent = CORR[c].name;
+    b.onclick = () => { S.corr = c; render(); }; seg.appendChild(b); });
+  const si = $("segIn"); CFG.inputs.forEach(i => { const b = document.createElement("button"); b.dataset.v = i.id; b.textContent = i.label;
+    b.onclick = () => { S.input = i.id; S.tmax = i.tmax; render(); }; si.appendChild(b); });
+  const P = $("params");
+  Object.entries(CFG.ranges).forEach(([k, r]) => { const l = document.createElement("label"); l.className = "row"; l.id = "row_"+k;
+    const lab = Object.values(CORR).flatMap(c => c.params).find(p => p[0] === k)[1];
+    l.innerHTML = `<span>${lab}</span><input type="range" id="${k}" min="${r[0]}" max="${r[1]}" step="${r[2]}"><output id="o_${k}"></output>`;
+    P.appendChild(l); l.querySelector("input").oninput = e => { S[k] = +e.target.value; render(); }; });
+  const B = $("btns"); (CFG.buttons||[]).forEach(bt => { const b = document.createElement("button"); b.className = "btn"; b.innerHTML = bt.label;
+    b.dataset.corr = bt.corr; b.onclick = () => { bt.run(S); render(); }; B.appendChild(b); });
+  const pr = $("presets"); CFG.presets.forEach(([lab, st]) => { const b = document.createElement("button"); b.textContent = lab;
+    b.onclick = () => { Object.assign(S, CFG.init, st); const i = CFG.inputs.find(x => x.id === S.input); if (!("tmax" in st)) S.tmax = i.tmax; REF = null; render(); }; pr.appendChild(b); });
+  $("tmax").min = 0.2; $("tmax").max = CFG.tmaxMax; $("tmax").step = CFG.tmaxStep || 0.1;
+  $("tmax").oninput = e => { S.tmax = +e.target.value; render(); };
+  ["asym","showC","marg"].forEach(k => $(k).onchange = e => { S[k] = e.target.checked; render(); });
+  $("btnRef").onclick = () => { REF = compute(S); REF.label = CORR[S.corr].name + " (" + CORR[S.corr].params.map(p => p[1].replace(/<[^>]+>/g,"") + " = " + fmt(S[p[0]],2)).join(", ") + ")"; render(); };
+  $("btnClr").onclick = () => { REF = null; render(); };
+  window.addEventListener("resize", render);
+}
+function syncUI() {
+  document.querySelectorAll("#segCorr button").forEach(b => b.classList.toggle("on", b.dataset.v === S.corr));
+  document.querySelectorAll("#segIn button").forEach(b => b.classList.toggle("on", b.dataset.v === S.input));
+  const used = CORR[S.corr].params.map(p => p[0]);
+  Object.keys(CFG.ranges).forEach(k => { $("row_"+k).style.display = used.includes(k) ? "" : "none"; $(k).value = S[k]; $("o_"+k).textContent = fmt(S[k], CFG.ranges[k][3] ?? 2); });
+  document.querySelectorAll("#btns button").forEach(b => b.style.display = b.dataset.corr === S.corr ? "" : "none");
+  $("tmax").value = S.tmax; $("otmax").textContent = fmt(S.tmax, 1) + " s";
+  $("tfC").innerHTML = CORR[S.corr].tf(S);
+  ["asym","showC","marg"].forEach(k => $(k).checked = S[k]);
+}
+function compute(st) {
+  const H = ftbo(st), m = margins(H), r = response(st);
+  const pl = roots(r.CL), stable = pl.every(p => p[0] < -1e-7);
+  return { H, m, r, pl, stable, ind: indicators(r, stable, staticErrors(st)), se: staticErrors(st), st: Object.assign({}, st) };
+}
+function render() {
+  syncUI();
+  const A = compute(S), H = A.H, m = A.m;
+  // ---- Bode
+  const G = W.map(w => freq(H,w)), Ga = W.map(w => freqAsym(H,w)), Cf = corrF(S), Gc = W.map(w => freq(Cf,w)), Gca = W.map(w => freqAsym(Cf,w));
+  const serG = [], serP = [];
+  if (REF) { const R = W.map(w => freq(REF.H,w)); serG.push({ x:W, y:R.map(v=>v[0]), color:COL.ref, width:2 }); serP.push({ x:W, y:R.map(v=>v[1]), color:COL.ref, width:2 }); }
+  if (S.showC) { serG.push({ x:W, y:Gc.map(v=>v[0]), color:COL.corr, width:2 }); serP.push({ x:W, y:Gc.map(v=>v[1]), color:COL.corr, width:2 });
+    if (S.asym) { serG.push({ x:W, y:Gca.map(v=>v[0]), color:COL.corr, width:1.2, dash:[5,4] }); serP.push({ x:W, y:Gca.map(v=>v[1]), color:COL.corr, width:1.2, dash:[5,4] }); } }
+  if (S.asym) { serG.push({ x:W, y:Ga.map(v=>v[0]), color:COL.asym, width:1.6, dash:[6,4] }); serP.push({ x:W, y:Ga.map(v=>v[1]), color:COL.asym, width:1.6, dash:[6,4] }); }
+  serG.push({ x:W, y:G.map(v=>v[0]), color:COL.main, width:2.4 }); serP.push({ x:W, y:G.map(v=>v[1]), color:COL.main, width:2.4 });
+  const vG = [], aG = [], vP = [], aP = [];
+  if (S.marg) {
+    if (m.wc) { vG.push({ x:m.wc, color:COL.marg, label:"ω_c0dB = " + fmt(m.wc,2), ly:CFG.gmax }); vP.push({ x:m.wc, color:COL.marg });
+      aP.push({ x:m.wc, y1:-180, y2:m.phc, color:COL.marg, label:"Mφ = " + fmt(m.Mphi,1) + "°" }); }
+    if (m.w180 && isFinite(m.MG)) { vP.push({ x:m.w180, color:"#7a3db3", label:"ω₋₁₈₀ = " + fmt(m.w180,2), ly:CFG.pmax });
+      aG.push({ x:m.w180, y1:0, y2:-m.MG, color:"#7a3db3", label:"MG = " + fmt(m.MG,1) + " dB" }); }
+  }
+  plot($("cG"), { xlog:true, xmin:CFG.wmin, xmax:CFG.wmax, ymin:CFG.gmin, ymax:CFG.gmax, ystep:20, xlabel:"ω (rad/s)", ylabel:"G (dB)",
+    hlines:[{ y:0, color:"#1d2430", width:1 }], series:serG, vlines:vG, arrows:aG });
+  plot($("cP"), { xlog:true, xmin:CFG.wmin, xmax:CFG.wmax, ymin:CFG.pmin, ymax:CFG.pmax, ystep:45, xlabel:"ω (rad/s)", ylabel:"φ (°)",
+    hlines:[{ y:-180, color:"#1d2430", width:1 }], series:serP, vlines:vP, arrows:aP });
+  $("legB").innerHTML = `<span><i style="border-color:${COL.main}"></i>FTBO réelle</span>` + (S.asym ? `<span><i class="d" style="border-color:${COL.asym}"></i>asymptotes</span>` : "")
+    + (S.showC ? `<span><i style="border-color:${COL.corr}"></i>correcteur seul</span>` : "") + (REF ? `<span><i style="border-color:${COL.ref}"></i>figé : ${REF.label}</span>` : "");
+  // ---- temporel
+  const r = A.r, inp = r.inp, sS = [], hl = [], tx = [];
+  const showErr = inp.kind === "ramp" && inp.showErr;
+  if (REF && REF.r.inp.id === inp.id) sS.push({ x:REF.r.T, y:showErr ? REF.r.err : REF.r.Y, color:COL.ref, width:2 });
+  if (inp.kind !== "pert" && !showErr) sS.push({ x:r.T, y:r.ref, color:COL.cons, width:1.4, dash:[6,4] });
+  sS.push({ x:r.T, y:showErr ? r.err : r.Y, color:COL.main, width:2.4 });
+  let ymin, ymax;
+  const yy = showErr ? r.err : r.Y.concat(r.ref);
+  const finite = yy.filter(v => isFinite(v));
+  ymin = Math.min(0, ...finite); ymax = Math.max(...finite, 1e-6);
+  if (inp.kind === "step") { ymax = Math.min(Math.max(ymax*1.08, inp.A*1.2), inp.A*3); ymin = Math.max(ymin, -inp.A*2);
+    hl.push({ y:inp.A*1.05, color:"#c9ced6", dash:[3,3] }, { y:inp.A*0.95, color:"#c9ced6", dash:[3,3] }); }
+  else { const span = ymax - ymin; ymax += 0.08*span; ymin -= 0.08*span; if (!A.stable) { ymin = Math.max(ymin, -5*Math.abs(inp.A)*S.tmax); ymax = Math.min(ymax, 5*Math.abs(inp.A)*S.tmax); } }
+  if (showErr && inp.tol) hl.push({ y:inp.tol, color:COL.marg, dash:[3,3] });
+  const ystep = niceStep(ymax - ymin);
+  const vS = [];
+  if (A.ind.t5 && inp.kind === "step") vS.push({ x:A.ind.t5, color:COL.marg, label:"t₅% = " + fmt(A.ind.t5,2) + " s", ly:ymax - 0.02*(ymax-ymin) });
+  if (A.ind.tTol) vS.push({ x:A.ind.tTol, color:COL.marg, label:"|ε| < " + fmt(inp.tol,3) + " après " + fmt(A.ind.tTol,2) + " s", ly:ymax });
+  plot($("cS"), { xmin:0, xmax:S.tmax, xstep:niceStep(S.tmax), ymin, ymax, ystep, xlabel:"t (s)", ylabel: showErr ? inp.errLabel : inp.ylabel,
+    hlines:hl, series:sS, vlines:vS });
+  $("tS").innerHTML = inp.title + (showErr ? " : erreur" : "");
+  $("legS").innerHTML = (showErr ? `<span><i style="border-color:${COL.main}"></i>erreur ε(t) = consigne − sortie</span>` :
+     `<span><i style="border-color:${COL.main}"></i>sortie</span>` + (inp.kind !== "pert" ? `<span><i class="d" style="border-color:${COL.cons}"></i>consigne</span>` : ""))
+    + (REF && REF.r.inp.id === inp.id ? `<span><i style="border-color:${COL.ref}"></i>figé</span>` : "") + (A.stable ? "" : ` <b class="ko">Système instable</b>`);
+  // ---- KPIs
+  const se = A.se, K = [];
+  K.push(["Classe de la FTBO", String(se.cls), "gain K<sub>BO</sub> = " + fmt(se.K, 3)]);
+  K.push(["Stabilité", A.stable ? "stable" : "instable", A.stable ? "pôles à partie réelle < 0" : "au moins un pôle à droite ou sur l'axe", A.stable ? "ok" : "ko"]);
+  K.push(["ω<sub>c0dB</sub>", fmt(m.wc,2) + " rad/s", ""]);
+  K.push(["Marge de phase", fmt(m.Mphi,1) + "°", m.flat ? "phase constante −180°" : ""]);
+  K.push(["Marge de gain", isFinite(m.MG) ? fmt(m.MG,1) + " dB" : "∞", isFinite(m.MG) ? "" : "la phase n'atteint pas −180°"]);
+  if (inp.kind === "step") { K.push(["Dépassement D<sub>1</sub>", A.stable ? fmt(100*A.ind.D1,1) + " %" : "—", ""]); K.push(["t<sub>5%</sub>", A.stable ? fmt(A.ind.t5,2) + " s" : "—", ""]); }
+  if (inp.kind === "pert") { K.push(["Écart final (perturbation)", A.stable ? fmt(r.Y[r.Y.length-1],3) + " " + inp.unit : "—", "théorique : " + (se.pertFinal === null ? "—" : fmt(se.pertFinal*inp.kf*inp.A,3) + " " + inp.unit)]);
+    K.push(["Écart maximal", A.stable ? fmt(Math.min(...r.Y),3) + " " + inp.unit : "—", ""]); }
+  if (inp.kind === "ramp") K.push(["Erreur de traînage", A.stable ? fmt(A.ind.errFinal,3) + " " + inp.unit : "—", "théorique : " + fmt(se.eRamp*inp.A,3) + " " + inp.unit]);
+  $("kpis").innerHTML = K.map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v ${k[3]||""}">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+  // ---- cahier des charges
+  $("crit").innerHTML = CFG.cdc.map(c => { const v = c.test(A, S); const ok = v === null ? null : v;
+    return `<span>${c.label}</span><span class="${ok === null ? "" : ok ? "ok" : "ko"}">${ok === null ? "non évalué ici" : ok ? "✔ respecté" : "✘ non respecté"}</span>`; }).join("");
+  // ---- pôles
+  $("poles").innerHTML = A.pl.slice().sort((a,b)=>b[0]-a[0]).map(p => `<tr><td>${fmt(p[0],3)}${Math.abs(p[1])>1e-6 ? (p[1]>0?" + ":" − ") + "j" + fmt(Math.abs(p[1]),3) : ""}</td><td class="${p[0] < -1e-7 ? "ok" : "ko"}">${p[0] < -1e-7 ? "stable" : "instable"}</td></tr>`).join("");
+  $("explain").innerHTML = explain(A).map(s => `<p>${s}</p>`).join("");
+}
+function niceStep(span) { const raw = span/6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10)*p; }
+function explain(A) {
+  const s = [], m = A.m, st = S;
+  if (!A.stable) s.push(`<span class="tag">Stabilité</span><b class="ko">Le système bouclé est instable</b> : ` + (m.flat ? "la phase vaut −180° à toutes les pulsations (marge de phase nulle)." : "la phase est sous −180° quand le gain passe à 0 dB."));
+  else s.push(`<span class="tag">Marges</span>M<sub>φ</sub> = ${fmt(m.Mphi,0)}°` + (isFinite(m.MG) ? `, M<sub>G</sub> = ${fmt(m.MG,1)} dB` : ", marge de gain infinie") + ". Une marge de phase vers 45° donne environ 20 % de dépassement ; vers 65°, environ 5 %.");
+  if (st.corr === "P") s.push(`<span class="tag">Proportionnel</span>Changer K<sub>p</sub> translate verticalement la courbe de gain sans modifier la phase : ω<sub>c0dB</sub> se déplace, donc la marge de phase aussi.`);
+  if (st.corr === "PI" && m.wc) s.push(`<span class="tag">PI</span>Classe augmentée de 1. À ω<sub>c0dB</sub>, le PI retire arctan(1/(T<sub>i</sub>ω<sub>c0dB</sub>)) = ${fmt(Math.atan(1/(st.Ti*m.wc))*DEG,1)}° de phase. Règle pratique : 1/T<sub>i</sub> ≈ ω<sub>c0dB</sub>/10 (perte ≈ 6°).`);
+  if (st.corr === "AV" && m.wc) { const wm = 1/(st.T*Math.sqrt(st.a)); s.push(`<span class="tag">Avance</span>ω<sub>m</sub> = ${fmt(wm,1)} rad/s et ω<sub>c0dB</sub> = ${fmt(m.wc,1)} rad/s : ` + (Math.abs(Math.log10(m.wc/wm)) < 0.1 ? "bien placés, la phase maximale est utilisée." : "décalés, la phase apportée à ω<sub>c0dB</sub> n'est pas maximale. Ajuster K<sub>c</sub>.")); }
+  if (st.corr === "RET" && m.wc) s.push(`<span class="tag">Retard</span>Le gain basses fréquences vaut K<sub>r</sub> (précision), le gain hautes fréquences K<sub>r</sub>/b (stabilité). À ω<sub>c0dB</sub>, le correcteur retire ${fmt(-(Math.atan(st.Tr*m.wc)-Math.atan(st.b*st.Tr*m.wc))*DEG,1)}° : ses cassures doivent rester bien en dessous de ω<sub>c0dB</sub>.`);
+  (CFG.tips||[]).forEach(t => { const v = t(A, st); if (v) s.push(v); });
+  return s;
+}
+buildUI(); render();
+</script>
+</body>
+</html>

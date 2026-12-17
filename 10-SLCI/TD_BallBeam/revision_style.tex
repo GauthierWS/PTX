@@ -1,0 +1,51 @@
+% Compléments au préambule commun SLCI_preambule.tex pour le cours de révision
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{decorations.pathreplacing,shapes.misc,fit,backgrounds}
+\usepackage{multicol}
+\renewcommand{\contentsname}{Table des matières}
+\providecommand{\og}{\guillemotleft\,}\providecommand{\fg}{\,\guillemotright}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Tableau}
+
+% ---------- boîtes ----------
+\newtcolorbox{definition}[1][]{colback=bleuSI!6,colframe=bleuSI,boxrule=0.6pt,left=4pt,right=4pt,top=3pt,bottom=3pt,breakable,
+  fonttitle=\bfseries\small,title={Définition\ifx\relax#1\relax\else{} -- #1\fi}}
+\newtcolorbox{propriete}[1][]{colback=orange!5,colframe=orange!70!black,boxrule=0.6pt,left=4pt,right=4pt,top=3pt,bottom=3pt,breakable,
+  fonttitle=\bfseries\small,title={#1}}
+\newtcolorbox{methode}[1][]{colback=green!4,colframe=green!45!black,boxrule=0.6pt,left=4pt,right=4pt,top=3pt,bottom=3pt,breakable,
+  fonttitle=\bfseries\small,title={Méthode\ifx\relax#1\relax\else{} -- #1\fi}}
+\newtcolorbox{attention}{colback=red!4,colframe=red!60!black,boxrule=0.6pt,left=4pt,right=4pt,top=3pt,bottom=3pt,breakable,
+  fonttitle=\bfseries\small,title={Attention}}
+
+% ---------- notations ----------
+\newcommand{\Lap}{\mathcal{L}}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\HBO}{H_{BO}}
+\newcommand{\HBF}{H_{BF}}
+\newcommand{\GdB}{G_{dB}}
+\newcommand{\Dk}[1]{D_{#1}}
+
+% ---------- TikZ ----------
+\tikzset{
+  sg/.style={font=\scriptsize,inner sep=0.5pt},
+  pt/.style={circle,fill,inner sep=0.8pt},
+  lbl/.style={font=\small},
+  zone/.style={draw=bleuSI!60,dashed,rounded corners=3pt,inner sep=4pt},
+  zonetxt/.style={font=\scriptsize\itshape,text=bleuSI!80},
+  equiv/.style={font=\Large},
+}
+% signes des sommateurs : entrée par la gauche, par le bas, par le haut
+\newcommand{\sgW}[2]{\node[sg] at ($(#1.west)+(-0.9mm,1.9mm)$) {$#2$};}
+\newcommand{\sgS}[2]{\node[sg] at ($(#1.south)+(-1.9mm,-1.1mm)$) {$#2$};}
+\newcommand{\sgN}[2]{\node[sg] at ($(#1.north)+(-1.9mm,1.1mm)$) {$#2$};}
+
+% axes pgfplots communs
+\pgfplotsset{
+  rep/.style={width=7.4cm,height=4.6cm,axis lines=left,xlabel={$t$},grid=major,grid style={gray!25},
+    tick label style={font=\scriptsize},label style={font=\small},every axis plot/.append style={thick}},
+  bodeG/.style={width=12cm,height=4.8cm,grid=both,grid style={gray!25},major grid style={gray!45},
+    ylabel={$G_{dB}$ (dB)},tick label style={font=\scriptsize},label style={font=\small},every axis plot/.append style={thick}},
+  bodeP/.style={width=12cm,height=4.8cm,grid=both,grid style={gray!25},major grid style={gray!45},
+    ylabel={$\varphi$ ($^\circ$)},xlabel={$\omega$ (rad/s)},tick label style={font=\scriptsize},label style={font=\small},every axis plot/.append style={thick}},
+}

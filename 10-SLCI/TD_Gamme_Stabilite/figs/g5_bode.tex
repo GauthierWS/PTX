@@ -1,0 +1,19 @@
+% g5 -- généré par gen_gamme.py, ne pas éditer à la main
+\begin{tikzpicture}
+\begin{axis}[bodeG,xmode=log,xmin=0.1,xmax=1000.0,ymin=-60,ymax=40,ytick distance=20,name=g]
+  \addplot[courbe] table[x=w,y=g]{data/g5.dat};
+\ifcorrige
+  \addplot[cor,dashed] table[x=w,y=g]{data/g5_asym.dat};
+  \draw[cor,densely dotted] (axis cs:24.3,-60)--(axis cs:24.3,0); \node[pt] at (axis cs:24.3,0){};
+  \node[corlab,anchor=south west] at (axis cs:24.3,0){$\omega_{c0}\approx24$};
+\fi
+\end{axis}
+\begin{axis}[bodeP,xmode=log,xmin=0.1,xmax=1000.0,ymin=-180,ymax=0,at={(g.south west)},anchor=north west,yshift=-2mm]
+  \addplot[courbe] table[x=w,y=p]{data/g5.dat};
+  \draw[ref] (axis cs:0.1,-180)--(axis cs:1000.0,-180);
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:24.3,0)--(axis cs:24.3,-168.79);
+  \draw[corarr] (axis cs:24.3,-180)--(axis cs:24.3,-168.79) node[corlab,midway,right]{$M_\varphi\approx11$°};
+\fi
+\end{axis}
+\end{tikzpicture}

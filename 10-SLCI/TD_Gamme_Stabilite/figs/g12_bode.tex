@@ -1,0 +1,18 @@
+% g12 -- généré par gen_gamme.py, ne pas éditer à la main
+\begin{tikzpicture}
+\begin{axis}[bodeG,xmode=log,xmin=0.1,xmax=1000.0,ymin=-80,ymax=60,ytick distance=20,name=g]
+  \addplot[courbe] table[x=w,y=g]{data/g12.dat};
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:3.094,-80)--(axis cs:3.094,0); \node[pt] at (axis cs:3.094,0){};
+  \node[corlab,anchor=south west] at (axis cs:3.094,0){$\omega_{c0}\approx3{,}1$};
+\fi
+\end{axis}
+\begin{axis}[bodeP,xmode=log,xmin=0.1,xmax=1000.0,ymin=-270,ymax=-135,at={(g.south west)},anchor=north west,yshift=-2mm]
+  \addplot[courbe] table[x=w,y=p]{data/g12.dat};
+  \draw[ref] (axis cs:0.1,-180)--(axis cs:1000.0,-180);
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:3.094,-135)--(axis cs:3.094,-180.00);
+  \draw[corarr] (axis cs:3.094,-180)--(axis cs:3.094,-193.65) node[corlab,midway,right]{$M_\varphi\approx-14$°};
+\fi
+\end{axis}
+\end{tikzpicture}

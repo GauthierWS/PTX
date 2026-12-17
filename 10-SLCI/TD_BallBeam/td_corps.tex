@@ -1,0 +1,593 @@
+% Corps commun sujet / corrigé -- TD : modélisation et correction d'un ball on beam
+\input{SLCI_preambule.tex}
+\input{revision_style.tex}
+\usepackage{tabularx}
+\usetikzlibrary{patterns}
+\newgeometry{left=1.6cm,right=1.6cm,top=0.8cm,bottom=1.1cm,headheight=0pt,headsep=0pt,footskip=0.5cm}
+% ---- version corrigée ou non ----
+\newif\ifcorrige
+\providecommand{\versioncorrige}{0}
+\ifnum\versioncorrige=1 \corrigetrue\else\corrigefalse\fi
+\fancyhf{}
+\fancyfoot[C]{\small\color{grisTexte}\thepage}
+\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}
+\setlength{\parskip}{3pt}
+\newtcolorbox{intro}[1][Présentation]{colback=white,colframe=bleuSI!60,boxrule=0.4pt,leftrule=3pt,arc=0pt,breakable,
+   left=6pt,right=4pt,title=#1,coltitle=bleuSI,colbacktitle=white,fonttitle=\bfseries,toptitle=1pt,bottomtitle=0pt}
+\newtcolorbox{hypo}[1]{colback=orange!5,colframe=orange!70!black,boxrule=0.6pt,title=#1,fonttitle=\bfseries\small,
+   left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newtcolorbox{resultat}[1][Résultat à utiliser pour la suite]{colback=green!4,colframe=green!45!black,boxrule=0.5pt,
+   title=#1,fonttitle=\bfseries\small,left=4pt,right=4pt,top=2pt,bottom=2pt}
+
+\colorlet{corr}{red!75!black}
+\newcommand{\cor}[1]{\ifcorrige\par\begin{tcolorbox}[colback=red!3,colframe=corr!70,boxrule=0.4pt,leftrule=2.5pt,arc=0pt,
+  left=5pt,right=4pt,top=2pt,bottom=2pt,breakable,fontupper=\small\color{corr}]#1\end{tcolorbox}\fi}
+
+\renewcommand{\question}[1]{\besoin{3\baselineskip}\stepcounter{question}\par\smallskip\noindent\interlinepenalty=10000\hangindent=10mm\hangafter=1%
+  \makebox[10mm][l]{\textbf{\color{bleuSI}Q\thequestion.}}#1\par\nopagebreak\smallskip}
+\newcommand{\partie}[1]{\besoin{8\baselineskip}\bigskip{\color{bleuSI}\Large\bfseries #1}\par\nopagebreak\vspace{-2pt}{\color{bleuSI}\rule{\linewidth}{0.9pt}}\par\nopagebreak}
+\newcommand{\souspartie}[1]{\besoin{6\baselineskip}\medskip{\color{bleuSI}\large\bfseries #1}\par\nopagebreak\smallskip}
+
+% ---- figures insécables ----
+\usepackage{needspace}
+\makeatletter % besoin d'espace sans pénalité -100 (évite les sauts de page prématurés)
+\newcommand{\besoin}[1]{\par\penalty0\begingroup\dimen@=#1\relax\dimen@ii=\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\penalty-\@M\fi\fi\endgroup}
+\makeatother
+\newenvironment{fig}{\par\nopagebreak\smallskip\noindent\begin{minipage}{\linewidth}\centering}{\end{minipage}\par\smallskip}
+\begin{document}
+% =====================================================================
+\entete{TD -- Asservissement d'un \emph{ball on beam}}{Du modèle le plus simple au modèle avec actionneur : quel correcteur, et pourquoi ?\ifcorrige\\[2pt]\textcolor{red!70!black}{\bfseries Éléments de correction}\fi}
+
+\begin{minipage}[c]{0.6\linewidth}
+\begin{intro}[Présentation du système]
+Une bille de masse $m$ et de rayon $r$ roule sans glisser sur une barre dont un servomoteur pilote l'inclinaison $\theta(t)$.
+Un capteur mesure la position $x(t)$ de la bille le long de la barre ; on veut l'asservir à une consigne $x_c(t)$.
+C'est un support classique de TP : le système est \textbf{naturellement instable} et ne peut pas être stabilisé par un simple
+correcteur proportionnel.
+
+Le TD étudie trois correcteurs (P, PD, avance de phase) avec \textbf{deux modèles successifs} du servomoteur : d'abord un
+\textbf{gain pur}, puis un \textbf{premier ordre}. L'objectif est de voir ce que change l'hypothèse de modélisation.
+\end{intro}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.37\linewidth}\centering
+\includegraphics[width=\linewidth]{fig/photo_acrome.png}\\[-0.5mm]
+{\scriptsize\color{grisTexte}Banc \emph{ball on beam} Acrome : le servomoteur (boîtier rouge) incline la barre par une biellette.}\\[2mm]
+\begin{tikzpicture}[scale=0.75]
+ \fill[pattern=north east lines,pattern color=gray] (-0.5,-1.55) rectangle (0.5,-1.4); \draw (-0.6,-1.4)--(0.6,-1.4);
+ \draw[thick,fill=gray!20] (-0.25,-1.4)--(0,0)--(0.25,-1.4);
+ \draw[densely dashed,gray] (-2.6,0)--(2.8,0);
+ \begin{scope}[rotate=-14]
+  \draw[thick,fill=bleuSI!15] (-2.6,-0.08) rectangle (2.6,0.08);
+  \draw[fl] (0,0.45)--(1.4,0.45) node[above,font=\small]{$x$};
+  \draw[gray] (0,0.3)--(0,0.6);
+  \shade[ball color=orange!70] (1.4,0.33) circle (0.25);
+ \end{scope}
+ \fill (0,0) circle (1.5pt);
+ \draw[fl] (2.2,0) arc (0:-14:2.2) node[midway,right,font=\small]{$\theta$};
+ \node[font=\scriptsize,align=center] at (0,-1.85) {pivot};
+\end{tikzpicture}
+\end{minipage}
+
+\begin{fig}
+\begin{tikzpicture}[node distance=10mm]
+ \node (e) {$X_c(p)$}; \node[som,right=of e] (s1) {}; \node[bloc,right=of s1] (C) {$C(p)$};
+ \node[bloc,right=13mm of C] (A) {$S(p)$}; \node[bloc,right=13mm of A] (H) {$H(p)$}; \node[right=12mm of H] (s) {$X(p)$};
+ \draw[fl] (e)--(s1); \draw[fl] (s1)--node[above]{$\varepsilon(p)$}(C); \draw[fl] (C)--node[above]{$\Theta_c(p)$}(A);
+ \draw[fl] (A)--node[above]{$\Theta(p)$}(H); \draw[fl] (H)--(s);
+ \coordinate (k) at ($(H.east)!0.5!(s.west)$); \fill (k) circle (1.3pt); \draw[fl] (k)--++(0,-11mm)-|(s1);
+ \node[above left=-1mm of s1,font=\scriptsize]{$+$}; \node[below left=-1mm of s1,font=\scriptsize]{$-$};
+ \node[below=1mm of C,font=\scriptsize]{correcteur}; \node[below=1mm of A,font=\scriptsize]{servomoteur}; \node[below=1mm of H,font=\scriptsize]{bille + barre};
+\end{tikzpicture}
+\end{fig}
+Boucle à \textbf{retour unitaire}, conditions initiales nulles. On note $G(p)=S(p)\,H(p)=\dfrac{X(p)}{\Theta_c(p)}$.
+
+\begin{center}\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|l|l|}\hline
+\textbf{Exigence} & \textbf{Critère} & \textbf{Niveau}\\\hline
+Stabilité & marges de phase et de gain & $M_\varphi\geqslant45^\circ$, \ $M_G\geqslant10$ dB\\\hline
+Précision & écart statique pour un échelon de consigne & nul\\\hline
+Rapidité & temps de réponse à 5\,\% & $t_{5\%}\leqslant2{,}5$ s\\\hline
+Amortissement & premier dépassement relatif & $D_{1\%}\leqslant30\,\%$\\\hline
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\partie{Partie 1 -- Modélisation de la bille sur la barre}
+
+Le théorème de l'énergie cinétique appliqué à la bille (roulement sans glissement, bille pleine de moment d'inertie
+$J=\frac25mr^2$) donne l'équation de mouvement :
+\[\left(m+\frac{J}{r^2}\right)\ddot x(t)=m\,g\,\sin\theta(t)\qquad(g=9{,}81\text{ m·s}^{-2}).\]
+
+\question{Linéariser cette équation autour de la position horizontale de la barre. Montrer qu'elle se met sous la forme
+$\ddot x(t)=k\,\theta(t)$ et exprimer puis calculer $k$. Préciser son unité.}
+\cor{Pour $\theta$ petit, $\sin\theta\approx\theta$. Avec $J/r^2=\frac25m$ : $\frac75m\,\ddot x=mg\,\theta$, donc
+$\boxed{\ddot x=k\,\theta}$ avec $k=\dfrac57g\approx7{,}0$ m·s$^{-2}$·rad$^{-1}$. La masse et le rayon de la bille n'interviennent pas.\\
+Ordre de grandeur de validité : pour $\theta=10^\circ$, $\sin\theta=0{,}1736$ et $\theta=0{,}1745$ rad, soit $0{,}5\,\%$ d'écart.}
+
+\question{En déduire la fonction de transfert $H(p)=\dfrac{X(p)}{\Theta(p)}$. Donner son ordre, sa classe et ses pôles.}
+\cor{Laplace avec CI nulles : $p^2X(p)=k\,\Theta(p)$, donc $H(p)=\dfrac{k}{p^2}$ : double intégrateur, ordre 2, classe 2, pôle double nul.}
+
+\question{Le système bille + barre (commandé en $\theta$) est-il stable ? Justifier par les pôles, puis physiquement.}
+\cor{\textbf{Non} : le pôle double nul n'est pas à partie réelle strictement négative. Physiquement, pour un échelon
+$\theta=\theta_0$, la bille accélère uniformément ($x=k\theta_0t^2/2$) et tombe de la barre : une entrée bornée donne une sortie non bornée.}
+
+% =====================================================================
+\partie{Partie 2 -- Modèle 1 : servomoteur à gain pur}
+
+\begin{hypo}{Hypothèse du modèle 1}
+Le servomoteur est supposé parfait : il impose instantanément l'angle demandé, $\theta(t)=\theta_c(t)$, soit $S(p)=K_s=1$.
+Alors $G(p)=\dfrac{k}{p^2}$.
+\end{hypo}
+
+\souspartie{2.1 -- Correcteur proportionnel : $C(p)=K_p$ \ ($K_p>0$, en rad/m)}
+
+\question{Exprimer $H_{BO}(p)$ et $H_{BF}(p)=\dfrac{X(p)}{X_c(p)}$. Mettre $H_{BF}$ sous forme canonique et donner $K_{BF}$,
+$\omega_0$ et $\xi$. Que peut-on dire de la stabilité ? Ce résultat dépend-il de $K_p$ ?}
+\cor{$H_{BO}=\dfrac{K_pk}{p^2}$, \quad $H_{BF}=\dfrac{K_pk}{p^2+K_pk}=\dfrac{1}{1+\frac{p^2}{K_pk}}$ : $K_{BF}=1$,
+$\omega_0=\sqrt{K_pk}$, $\xi=0$.\\
+Pôles $\pm j\sqrt{K_pk}$ à partie réelle nulle : le système est \textbf{juste oscillant} (limite de stabilité), \textbf{quel que soit
+$K_p$}. Augmenter $K_p$ accélère les oscillations sans les amortir : il manque le terme en $p$ dans l'équation caractéristique.}
+
+\question{On prend $K_p=\frac47$ rad/m (soit $K_pk=4$ s$^{-2}$). Tracer le diagramme de Bode asymptotique de $H_{BO}$
+sur le document ci-dessous. Relever $\omega_{c0dB}$ et la marge de phase $M_\varphi$. Conclure.}
+
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=10cm,xmin=0.1,xmax=1000,ymin=-140,ymax=60,ytick={-140,-120,...,60},
+  minor ytick={-130,-110,...,50},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{0};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,52.0) (1000,-108)};
+ \node[corr,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:0.6,25) {$-40$ dB/déc};
+ \draw[corr,densely dotted] (axis cs:2,-140)--(axis cs:2,0);
+ \node[corr,font=\scriptsize,anchor=south west] at (axis cs:2.1,2) {$\omega_{c0dB}=2$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=8cm,xmin=0.1,xmax=1000,ymin=-280,ymax=-90,ytick={-270,-225,-180,-135,-90}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{-180};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,-180) (1000,-180)};
+ \node[corr,font=\scriptsize,anchor=south west,fill=white,inner sep=1pt] at (axis cs:0.12,-172) {$\varphi=-180^\circ$ pour tout $\omega$};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{Droite de pente $-40$ dB/déc, $20\log4=12$ dB en $\omega=1$ rad/s, passage à $0$ dB en $\omega_{c0dB}=\sqrt{K_pk}=2$ rad/s.
+Phase constante $-180^\circ$ (ici, les courbes réelles sont les asymptotes).\\
+$M_\varphi=180^\circ+\varphi(\omega_{c0dB})=0^\circ$ : limite de stabilité, cohérent avec $\xi=0$. Changer $K_p$ déplace
+$\omega_{c0dB}$ mais pas la phase : il faut un correcteur qui \textbf{remonte la phase} autour de $\omega_{c0dB}$.}
+
+\souspartie{2.2 -- Correcteur proportionnel dérivé : $C(p)=K_p\,(1+T_d\,p)$ \ ($K_p>0$, $T_d>0$)}
+
+\question{Exprimer $H_{BF}(p)$ et montrer que le système corrigé est stable pour tous $K_p>0$ et $T_d>0$. Exprimer $\omega_0$
+et $\xi$ du dénominateur, puis déterminer $T_d$ pour obtenir $\xi=1$ avec $K_pk=4$ s$^{-2}$.}
+\cor{$H_{BO}=\dfrac{K_pk\,(1+T_dp)}{p^2}$, \quad $H_{BF}=\dfrac{K_pk\,(1+T_dp)}{p^2+K_pkT_d\,p+K_pk}=\dfrac{1+T_dp}{1+T_d\,p+\frac{p^2}{K_pk}}$.\\
+Dénominateur du second ordre à coefficients tous strictement positifs : \textbf{stable}. L'action dérivée crée le terme en $p$ qui manquait.\\
+$\omega_0=\sqrt{K_pk}=2$ rad/s, \ $\dfrac{2\xi}{\omega_0}=T_d$ donc $\xi=\dfrac{T_d\sqrt{K_pk}}{2}$. Pour $\xi=1$ : $T_d=\dfrac{2}{\sqrt{K_pk}}=1$ s.}
+
+\question{Tracer le diagramme de Bode asymptotique de $\dfrac{C(p)}{K_p}$ pour $T_d=1$ s, ainsi que l'allure des courbes réelles.
+Quel est l'intérêt de ce correcteur pour le ball on beam ? Quel est son principal défaut ?}
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=6cm,xmin=0.1,xmax=100,ymin=-5,ymax=45,ytick={0,10,...,40},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,0) (1,0) (100,40)};
+ \addplot[corr!60,thick,domain=0.1:100,samples=200]{10*log10(1+x^2)};
+ \node[corr,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:8,30) {$+20$ dB/déc};
+ \node[corr,font=\scriptsize,anchor=north west] at (axis cs:1,3) {$+3$ dB en $1/T_d$};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=5.5cm,xmin=0.1,xmax=100,ymin=-10,ymax=100,ytick={0,15,...,90}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,0) (1,0) (1,90) (100,90)};
+ \addplot[corr!60,thick,domain=0.1:100,samples=200]{atan(x)};
+ \node[corr,font=\scriptsize,anchor=south east,fill=white,inner sep=1pt] at (axis cs:0.95,45) {$45^\circ$ en $1/T_d$};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{Cassure en $1/T_d=1$ rad/s : gain $0$ dB puis $+20$ dB/déc ($+3$ dB en $1/T_d$), phase de $0$ à $+90^\circ$ ($45^\circ$ en $1/T_d$).\\
+\textbf{Intérêt} : jusqu'à $+90^\circ$ de phase, qui remonte la phase de la FTBO au-dessus de $-180^\circ$.\\
+\textbf{Défaut} : le gain croît sans limite en hautes fréquences et amplifie le bruit du capteur de position ; un PD pur
+n'est d'ailleurs pas réalisable (numérateur de degré supérieur au dénominateur).}
+
+\question{Le diagramme de Bode réel de la FTBO corrigée ($K_pk=4$ s$^{-2}$, $T_d=1$ s) est donné ci-dessous.
+Relever $\omega_{c0dB}$ et $M_\varphi$ en les faisant apparaître. Retrouver $M_\varphi$ par le calcul. Que vaut la marge de gain ?}
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=7cm,xmin=0.1,xmax=1000,ymin=-60,ymax=60,ytick={-60,-40,...,60},
+  minor ytick={-50,-30,...,50},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{0};
+ \addplot[bleuSI,thick] table[x=w,y=G]{data/bode_Ks_PD.dat};
+ \ifcorrige
+ \draw[corr,densely dotted] (axis cs:4.1,-60)--(axis cs:4.1,0);
+ \node[corr,font=\scriptsize,anchor=south west,fill=white,inner sep=1pt] at (axis cs:4.4,2) {$\omega_{c0dB}\approx4{,}1$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=6cm,xmin=0.1,xmax=1000,ymin=-190,ymax=-80,ytick={-180,-165,...,-90}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{-180};
+ \addplot[bleuSI,thick] table[x=w,y=P]{data/bode_Ks_PD.dat};
+ \ifcorrige
+ \draw[corr,densely dotted] (axis cs:4.1,-190)--(axis cs:4.1,-80);
+ \draw[corr,very thick,<->] (axis cs:4.1,-180)--(axis cs:4.1,-103.6);
+ \node[corr,font=\scriptsize,anchor=west,fill=white,inner sep=1pt] at (axis cs:4.6,-150) {$M_\varphi\approx76^\circ$};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{Lecture : $\omega_{c0dB}\approx4{,}1$ rad/s, $M_\varphi\approx76^\circ$.\\
+Calcul : $|H_{BO}(j\omega)|=\dfrac{4\sqrt{1+\omega^2}}{\omega^2}=1\Rightarrow\omega^4-16\omega^2-16=0\Rightarrow\omega^2=8+\sqrt{80}\approx16{,}9$,
+$\omega_{c0dB}\approx4{,}1$ rad/s. \ $\varphi=-180^\circ+\arctan(T_d\omega)$, donc $M_\varphi=\arctan4{,}1\approx76^\circ$.\\
+La phase reste au-dessus de $-180^\circ$ (elle n'y tend qu'en $0$) : pas de $\omega_{-180}$, \textbf{$M_G$ infinie}.}
+
+\question{La réponse à un échelon de consigne $x_c=10$ cm est donnée sur la figure ci-dessous (courbe PD). Relever $D_{1\%}$ et $t_{5\%}$.
+Pourquoi y a-t-il un dépassement alors que $\xi=1$ ? On pourra montrer que $x(t)=x_c\left[1-(1-2t)\,e^{-2t}\right]$.}
+
+\begin{fig}
+\begin{tikzpicture}
+\begin{axis}[rep,width=17.4cm,height=7.2cm,xmin=0,xmax=4,ymin=0,ymax=14,xlabel={$t$ (s)},ylabel={$x$ (cm)},
+  xtick={0,0.2,...,4},ytick={0,1,...,14},grid=both,grid style={gray!15},major grid style={gray!35},
+  xticklabel style={/pgf/number format/fixed,/pgf/number format/precision=1},tick label style={font=\tiny},
+  legend style={font=\scriptsize,at={(0.98,0.04)},anchor=south east}]
+ \addplot[bleuSI!60,densely dashed,domain=0:4,samples=2,forget plot]{10};
+ \addplot[black,thick] table[x=t,y expr=10*\thisrow{x}]{data/step_Ks_PD.dat}; \addlegendentry{PD ($K_pk=4$, $T_d=1$ s)}
+ \addplot[bleuSI,thick,densely dashdotted] table[x=t,y expr=10*\thisrow{x}]{data/step_Ks_AV.dat}; \addlegendentry{avance de phase (partie 2.3)}
+ \ifcorrige
+ \addplot[corr!60,thin,domain=0:4,samples=2,forget plot]{10.5}; \addplot[corr!60,thin,domain=0:4,samples=2,forget plot]{9.5};
+ \draw[corr,<->] (axis cs:1.0,10)--(axis cs:1.0,11.35);
+ \node[corr,font=\scriptsize,anchor=north west,fill=white,inner sep=1pt] at (axis cs:2.3,9.3) {PD : $D_{1\%}\approx13{,}5\,\%$, $t_{5\%}\approx2{,}1$ s};
+ \node[corr,font=\scriptsize,anchor=south west,fill=white,inner sep=1pt] at (axis cs:1.1,12.6) {AV : $D_{1\%}\approx25\,\%$, $t_{5\%}\approx2{,}2$ s};
+ \draw[corr,densely dotted] (axis cs:2.07,0)--(axis cs:2.07,10.5);
+ \draw[corr,densely dotted] (axis cs:2.19,0)--(axis cs:2.19,10.5);
+ \fi
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\cor{Lecture : $D_{1\%}\approx13{,}5\,\%$ (pic en $t=1$ s), $t_{5\%}\approx2{,}1$ s.\\
+$H_{BF}=\dfrac{4(1+p)}{(p+2)^2}$ et $X(p)=\dfrac{x_c}{p}\,\dfrac{4(1+p)}{(p+2)^2}=x_c\left[\dfrac1p-\dfrac{1}{p+2}+\dfrac{2}{(p+2)^2}\right]$,
+d'où $x(t)=x_c\left[1-e^{-2t}+2t\,e^{-2t}\right]$. \ $\dot x=0$ pour $t=1$ s : $x_{max}=x_c(1+e^{-2})$, soit $D_{1\%}=e^{-2}\approx13{,}5\,\%$.\\
+Le dépassement vient du \textbf{zéro} en $-1/T_d=-1$ s$^{-1}$, plus lent que les pôles ($-2$) : le terme dérivé
+$T_d\,\dot x_c$ \og pousse\fg{} la réponse. Les abaques du second ordre ne s'appliquent pas à une FTBF avec zéro.}
+
+\souspartie{2.3 -- Correcteur à avance de phase : $C(p)=K_c\,\dfrac{1+aTp}{1+Tp}$ \ avec $a=9$ et $T=\frac19$ s}
+
+{\small\emph{Rappel : la phase de $\dfrac{1+aTp}{1+Tp}$ est maximale en $\omega_m=\dfrac{1}{T\sqrt a}$, où elle vaut $\varphi_m=\arcsin\dfrac{a-1}{a+1}$
+et où le gain vaut $10\log a$ (démonstration en annexe).}}
+
+\question{Tracer le diagramme de Bode asymptotique de $\dfrac{C(p)}{K_c}$ ainsi que l'allure des courbes réelles. Calculer $\omega_m$,
+$\varphi_m$ et le gain en $\omega_m$. Justifier qu'un tel correcteur corrige le défaut du PD.}
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=6cm,xmin=0.1,xmax=100,ymin=-5,ymax=25,ytick={-5,0,...,25},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,0) (1,0) (9,19.08) (100,19.08)};
+ \addplot[corr!60,thick,domain=0.1:100,samples=200]{10*log10(1+x^2)-10*log10(1+x^2/81)};
+ \node[corr,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:2.2,14) {$+20$ dB/déc};
+ \node[corr,font=\scriptsize,anchor=north west] at (axis cs:3,9.5) {$10\log9\approx9{,}5$ dB};
+ \node[corr,font=\scriptsize,anchor=south] at (axis cs:40,19.5) {$20\log9\approx19$ dB};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=5.5cm,xmin=0.1,xmax=100,ymin=-10,ymax=100,ytick={0,15,...,90}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,0) (1,0) (1,90) (9,90) (9,0) (100,0)};
+ \addplot[corr!60,thick,domain=0.1:100,samples=200]{atan(x)-atan(x/9)};
+ \draw[corr,densely dotted] (axis cs:3,-10)--(axis cs:3,53.1);
+ \node[corr,font=\scriptsize,anchor=south,fill=white,inner sep=1pt] at (axis cs:3,56) {$\varphi_m\approx53^\circ$ en $\omega_m=3$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{Cassures en $\frac{1}{aT}=1$ rad/s (zéro) et $\frac1T=9$ rad/s (pôle) : gain $0$, $+20$ dB/déc puis palier à $20\log a\approx19$ dB ;
+phase $0$, $+90^\circ$ puis $0$.\\
+C'est un PD filtré : même effet en phase entre $1/(aT)$ et $1/T$, mais gain borné à $20\log a\approx19$ dB en hautes fréquences
+(le bruit n'est plus amplifié sans limite) et correcteur réalisable (degrés égaux).\\
+$\omega_m=\dfrac{1}{T\sqrt a}=\dfrac93=3$ rad/s \ (moyenne géométrique de $1$ et $9$ rad/s), \quad $\varphi_m=\arcsin\dfrac{8}{10}\approx53^\circ$, gain $10\log9\approx9{,}5$ dB.}
+
+\question{On règle $K_c$ pour que $\omega_{c0dB}=\omega_m$. Justifier ce choix, calculer $K_c$ et en déduire $M_\varphi$.}
+\cor{L'avance maximale est placée là où se lit la marge de phase.
+$|H_{BO}(j\omega_m)|=K_c\,\dfrac{k}{\omega_m^2}\sqrt a=1\Rightarrow K_c=\dfrac{\omega_m^2}{k\sqrt a}=\dfrac{9}{7\times3}=\dfrac37\approx0{,}43$ rad/m
+(soit $K_ck=3$ s$^{-2}$).\\
+Phase de $H_{BO}$ en $\omega_m$ : $-180^\circ+\varphi_m$, donc $M_\varphi=\varphi_m\approx53^\circ\geqslant45^\circ$. $M_G$ infinie (la phase ne recoupe jamais $-180^\circ$).}
+
+\question{Montrer que $H_{BF}(p)=\dfrac{1+p}{\left(1+\frac p3\right)^3}$. Commenter.}
+\cor{$H_{BO}=\dfrac{3(1+p)}{p^2\left(1+\frac p9\right)}$, \ $H_{BF}=\dfrac{3(1+p)}{\frac{p^3}{9}+p^2+3p+3}=\dfrac{27(1+p)}{p^3+9p^2+27p+27}
+=\dfrac{27(1+p)}{(p+3)^3}=\dfrac{1+p}{\left(1+\frac p3\right)^3}$.\\
+Pôle triple réel en $-3$ s$^{-1}$ : aucun mode oscillant ; mais, comme pour le PD, le zéro en $-1$ provoque un dépassement.
+$K_{BF}=1$ : écart statique nul.}
+
+\question{Sur la figure de la question~9, relever $D_{1\%}$ et $t_{5\%}$ pour l'avance de phase. Le cahier des charges est-il respecté ?
+Comparer au PD.}
+\cor{$D_{1\%}\approx25\,\%$, $t_{5\%}\approx2{,}2$ s. Avec $M_\varphi=53^\circ$, $M_G$ infinie, écart statique nul (classe 2) :
+\textbf{cahier des charges respecté}. Le PD fait un peu mieux en dépassement ($M_\varphi=76^\circ$) mais il n'est pas
+réalisable et amplifie le bruit : l'avance de phase est le compromis retenu.}
+
+\begin{resultat}[Bilan du modèle 1]
+Avec un servomoteur parfait : P \textbf{juste oscillant} ($M_\varphi=0^\circ$) ; PD stable ($M_\varphi\approx76^\circ$) ;
+avance de phase stable ($M_\varphi\approx53^\circ$). Dans ce modèle, la marge de gain est toujours infinie.
+\end{resultat}
+
+% =====================================================================
+\partie{Partie 3 -- Modèle 2 : servomoteur du premier ordre}
+
+\question{On relève la réponse du servomoteur seul à un échelon de consigne $\theta_c=10^\circ$ (figure ci-dessous).
+Justifier qu'un modèle du premier ordre $S(p)=\dfrac{K_s}{1+\tau p}$ convient. Identifier $K_s$ et $\tau$.}
+\begin{fig}
+\begin{tikzpicture}
+\begin{axis}[rep,width=15cm,height=6.2cm,xmin=0,xmax=120,ymin=0,ymax=11,xlabel={$t$ (ms)},ylabel={$\theta$ ($^\circ$)},
+  xtick={0,10,...,120},ytick={0,1,...,11},grid=both,grid style={gray!15},major grid style={gray!35},tick label style={font=\tiny}]
+ \addplot[bleuSI!60,densely dashed,domain=0:120,samples=2]{10};
+ \addplot[black,thick] table[x=t,y=th]{data/servo_step.dat};
+ \ifcorrige
+ \addplot[corr,thin,domain=0:22,samples=2]{x/2};
+ \draw[corr,densely dotted] (axis cs:20,0)--(axis cs:20,6.32)--(axis cs:0,6.32);
+ \node[corr,font=\scriptsize,anchor=west,fill=white,inner sep=1pt] at (axis cs:23,5.5) {$63\,\%$ en $t=\tau=20$ ms};
+ \fi
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\cor{Tangente à l'origine non nulle, pas de dépassement, pas de point d'inflexion : allure d'un premier ordre.
+$K_s=\dfrac{10^\circ}{10^\circ}=1$. La réponse atteint $63\,\%$ de la valeur finale ($6{,}3^\circ$) en $t=20$ ms (la tangente à l'origine
+coupe l'asymptote au même instant) : $\tau=0{,}02$ s. \ Ainsi $G(p)=\dfrac{k}{p^2\,(1+\tau p)}$ : ordre 3, classe 2, pôles $0$ (double) et $-50$ s$^{-1}$.}
+
+\souspartie{3.1 -- Correcteur proportionnel : $C(p)=K_p$ \ ($K_p>0$, en rad/m)}
+
+\begin{hypo}{Rappel : stabilité d'un système du 3\textsuperscript{e} ordre}
+Un système dont l'équation caractéristique est $a_3p^3+a_2p^2+a_1p+a_0=0$ est stable si et seulement si
+\textbf{tous les coefficients $a_i$ sont non nuls et de même signe} \textbf{et} $\boxed{a_1a_2>a_0a_3}$.
+\end{hypo}
+
+\question{Avec $C(p)=K_p$, écrire l'équation caractéristique. Conclure sur la stabilité en fonction de $K_p$.}
+\cor{$H_{BF}=\dfrac{K_pk}{\tau p^3+p^2+K_pk}$. Équation caractéristique : $\tau p^3+p^2+0\cdot p+K_pk=0$. Le coefficient en $p$ est nul :
+la première condition du rappel (tous les coefficients non nuls et de même signe) n'est pas vérifiée. \textbf{Instable quel que soit $K_p$}.\\
+Pour $K_pk=4$ : pôles $\approx-50$ et $0{,}04\pm2j$ s$^{-1}$, à partie réelle \textbf{positive}.}
+
+\question{Pour $K_pk=4$ s$^{-2}$, tracer le diagramme de Bode asymptotique de $H_{BO}$ avec le servomoteur (modèle 2), ainsi que
+l'allure de la phase réelle. Comparer au tracé de la question~5 et estimer la nouvelle marge de phase.}
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=8cm,xmin=0.1,xmax=1000,ymin=-140,ymax=60,ytick={-140,-120,...,60},
+  minor ytick={-130,-110,...,50},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{0};
+ \ifcorrige
+ \addplot[gray,thick,densely dashed] coordinates {(50,-55.9) (1000,-108)};
+ \addplot[corr,very thick] coordinates {(0.1,52.0) (50,-55.9) (1000,-133.9)};
+ \node[corr,font=\scriptsize,fill=white,inner sep=1pt] at (axis cs:0.6,25) {$-40$ dB/déc};
+ \node[corr,font=\scriptsize,fill=white,inner sep=1pt,anchor=north east] at (axis cs:300,-118) {$-60$ dB/déc};
+ \node[gray,font=\scriptsize,fill=white,inner sep=1pt,anchor=south west] at (axis cs:120,-80) {modèle 1};
+ \draw[corr,densely dotted] (axis cs:2,-140)--(axis cs:2,0);
+ \node[corr,font=\scriptsize,anchor=south west] at (axis cs:2.1,2) {$\omega_{c0dB}=2$ rad/s};
+ \draw[corr,densely dotted] (axis cs:50,-140)--(axis cs:50,-55.9);
+ \node[corr,font=\scriptsize,anchor=south east] at (axis cs:48,-135) {$1/\tau=50$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=6.5cm,xmin=0.1,xmax=1000,ymin=-280,ymax=-90,ytick={-270,-225,-180,-135,-90}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{-180};
+ \ifcorrige
+ \addplot[corr,very thick] coordinates {(0.1,-180) (50,-180) (50,-270) (1000,-270)};
+ \addplot[corr!60,thick,domain=0.1:1000,samples=200]{-180-atan(0.02*x)};
+ \draw[corr,densely dotted] (axis cs:2,-90)--(axis cs:2,-182.3);
+ \node[corr,font=\scriptsize,anchor=north east,fill=white,inner sep=1pt] at (axis cs:1.9,-195) {$\varphi(\omega_{c0dB})\approx-182^\circ$};
+ \node[corr,font=\scriptsize,anchor=south west,fill=white,inner sep=1pt] at (axis cs:60,-170) {phase réelle $-180^\circ-\arctan\tau\omega$};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{Cassure supplémentaire en $1/\tau=50$ rad/s : gain $-60$ dB/déc au-delà, phase de $-180^\circ$ à $-270^\circ$ ; phase réelle
+$-180^\circ-\arctan(\tau\omega)$. $\omega_{c0dB}=2$ rad/s inchangée (la cassure est 25 fois plus loin), et
+$M_\varphi=-\arctan(0{,}02\times2)\approx-2^\circ<0$ : \textbf{instable}.}
+
+\question{La figure ci-dessous compare les réponses à un échelon de $10$ cm avec les deux modèles. Commenter. Quelle leçon
+tirer sur le choix d'un modèle ?}
+\begin{fig}
+\begin{tikzpicture}
+\begin{axis}[rep,width=17.4cm,height=6.8cm,xmin=0,xmax=15,ymin=-10,ymax=30,xlabel={$t$ (s)},ylabel={$x$ (cm)},
+  xtick={0,1,...,15},ytick={-10,-5,...,30},grid=both,grid style={gray!15},major grid style={gray!35},tick label style={font=\tiny},
+  legend style={font=\scriptsize,at={(0.02,0.97)},anchor=north west}]
+ \addplot[bleuSI,thick,densely dashed] table[x=t,y expr=10*\thisrow{x}]{data/step_Ks_P.dat}; \addlegendentry{modèle 1 (gain pur)}
+ \addplot[black,thick] table[x=t,y expr=10*\thisrow{x}]{data/step_tau_P.dat}; \addlegendentry{modèle 2 (1er ordre)}
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\cor{Modèle 1 : oscillations d'amplitude constante ($0$ à $20$ cm, période $2\pi/2\approx3{,}1$ s). Modèle 2 : même période, mais
+l'amplitude \textbf{croît} lentement (enveloppe en $e^{0{,}04t}$) : la bille finit par tomber.\\
+Le modèle 1 prédisait la limite de stabilité ; un retard même petit (20 ms) fait basculer vers l'instabilité. \textbf{Une hypothèse
+simplificatrice est acceptable si elle ne change pas la conclusion} : ici, à $M_\varphi=0^\circ$, il n'y a aucune marge pour absorber l'erreur de modèle.}
+
+\souspartie{3.2 -- Correcteur proportionnel dérivé : $C(p)=K_p\,(1+T_d\,p)$ \ avec $K_pk=4$ s$^{-2}$ et $T_d=1$ s}
+
+\question{Écrire l'équation caractéristique et déterminer, à l'aide du rappel de la partie 3.1, la condition de stabilité sur $T_d$.
+Le réglage de la partie 2 convient-il ?}
+\cor{$\tau p^3+p^2+K_pkT_d\,p+K_pk=0$ : $a_3=\tau$, $a_2=1$, $a_1=K_pkT_d$, $a_0=K_pk$, tous strictement positifs.\\
+$a_1a_2>a_0a_3\iff K_pkT_d>K_pk\,\tau\iff\boxed{T_d>\tau}$, quel que soit $K_p$ : l'action dérivée doit agir plus tôt que le retard du servomoteur.\\
+$T_d=1$ s $\gg\tau=0{,}02$ s : le réglage reste valable (pôles $\approx-45{,}7$ ; $-2{,}6$ ; $-1{,}7$ s$^{-1}$).}
+
+\question{Calculer la nouvelle marge de phase, en admettant que $\omega_{c0dB}$ ne change pas. Justifier cette hypothèse. Que vaut $M_G$ ?}
+\cor{En $\omega_{c0dB}\approx4{,}1$ rad/s, $|1+j\tau\omega|=\sqrt{1+0{,}0067}\approx1$ : le gain n'est pas modifié.
+$M_\varphi=\arctan(T_d\,\omega_{c0dB})-\arctan(\tau\,\omega_{c0dB})\approx76^\circ-4{,}7^\circ\approx72^\circ$.\\
+Phase $-180^\circ+\arctan(T_d\omega)-\arctan(\tau\omega)>-180^\circ$ pour tout $\omega$ puisque $T_d>\tau$ : $M_G$ \textbf{infinie}.}
+
+\souspartie{3.3 -- Correcteur à avance de phase : $C(p)=K_c\,\dfrac{1+aTp}{1+Tp}$ \ avec $K_c=\frac37$ rad/m, $a=9$ et $T=\frac19$ s}
+
+\question{Le diagramme de Bode réel de la FTBO corrigée avec le modèle 2 est donné ci-dessous. Relever $M_\varphi$ et $M_G$ en les faisant apparaître.
+Comparer au modèle 1.}
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=7cm,xmin=0.1,xmax=1000,ymin=-100,ymax=60,ytick={-100,-80,...,60},
+  minor ytick={-90,-70,...,50},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{0};
+ \addplot[bleuSI,thick] table[x=w,y=G]{data/bode_tau_AV.dat};
+ \ifcorrige
+ \draw[corr,densely dotted] (axis cs:3,-100)--(axis cs:3,0);
+ \draw[corr,densely dotted] (axis cs:19.8,-100)--(axis cs:19.8,0);
+ \draw[corr,very thick,<->] (axis cs:19.8,-24.6)--(axis cs:19.8,0);
+ \node[corr,font=\scriptsize,anchor=west,fill=white,inner sep=1pt] at (axis cs:21,-12) {$M_G\approx25$ dB};
+ \node[corr,font=\scriptsize,anchor=east,fill=white,inner sep=1pt] at (axis cs:2.8,-10) {$\omega_{c0dB}\approx3$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=6cm,xmin=0.1,xmax=1000,ymin=-270,ymax=-90,ytick={-270,-240,...,-90},
+  minor ytick={-260,-250,...,-100}]
+ \addplot[black,thin,domain=0.1:1000,samples=2]{-180};
+ \addplot[bleuSI,thick] table[x=w,y=P]{data/bode_tau_AV.dat};
+ \ifcorrige
+ \draw[corr,very thick,<->] (axis cs:3,-180)--(axis cs:3,-130.3);
+ \node[corr,font=\scriptsize,anchor=east,fill=white,inner sep=1pt] at (axis cs:2.8,-150) {$M_\varphi\approx50^\circ$};
+ \draw[corr,densely dotted] (axis cs:19.8,-270)--(axis cs:19.8,-180);
+ \node[corr,font=\scriptsize,anchor=north west,fill=white,inner sep=1pt] at (axis cs:21,-185) {$\omega_{-180}\approx20$ rad/s};
+ \fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}
+\cor{$\omega_{c0dB}\approx3$ rad/s, $M_\varphi\approx50^\circ$ ; $\omega_{-180}\approx20$ rad/s, $M_G\approx25$ dB.\\
+Par rapport au modèle 1 : $M_\varphi$ perd $\arctan(0{,}02\times3)\approx3{,}4^\circ$ et la marge de gain devient \textbf{finie} (la phase
+descend vers $-270^\circ$). Les deux marges restent au-dessus du cahier des charges.}
+
+\question{Exprimer $M_\varphi$ en fonction de $\tau$ (en gardant $\omega_{c0dB}=\omega_m$). Jusqu'à quelle constante de temps du servomoteur
+le cahier des charges sur $M_\varphi$ reste-t-il respecté ?}
+\cor{$M_\varphi(\tau)=\varphi_m-\arctan(\tau\,\omega_m)=53{,}1^\circ-\arctan(3\tau)$.
+$M_\varphi\geqslant45^\circ\iff\arctan(3\tau)\leqslant8{,}1^\circ\iff\tau\leqslant\dfrac{\tan8{,}1^\circ}{3}\approx\mathbf{48}$ \textbf{ms}.\\
+Un servomoteur 2,4 fois plus lent que celui du banc suffirait encore.}
+
+\question{De combien pourrait-on multiplier $K_c$ avant l'instabilité ? Pourquoi ne le fait-on pas ?}
+\cor{$10^{24{,}6/20}\approx17$. Mais augmenter $K_c$ déplace $\omega_{c0dB}$ au-delà de $\omega_m$ : l'avance de phase diminue
+et le retard du servomoteur augmente, donc $M_\varphi$ chute bien avant l'instabilité. Le réglage $\omega_{c0dB}=\omega_m$ reste optimal.}
+
+\question{La figure ci-dessous donne les réponses à un échelon de $10$ cm avec le modèle 2. Relever $D_{1\%}$ et $t_{5\%}$ pour les deux correcteurs.}
+\begin{fig}
+\begin{tikzpicture}
+\begin{axis}[rep,width=17.4cm,height=7.2cm,xmin=0,xmax=4,ymin=0,ymax=14,xlabel={$t$ (s)},ylabel={$x$ (cm)},
+  xtick={0,0.2,...,4},ytick={0,1,...,14},grid=both,grid style={gray!15},major grid style={gray!35},
+  xticklabel style={/pgf/number format/fixed,/pgf/number format/precision=1},tick label style={font=\tiny},
+  legend style={font=\scriptsize,at={(0.98,0.04)},anchor=south east}]
+ \addplot[bleuSI!60,densely dashed,domain=0:4,samples=2,forget plot]{10};
+ \addplot[black,thick] table[x=t,y expr=10*\thisrow{x}]{data/step_tau_PD.dat}; \addlegendentry{PD}
+ \addplot[bleuSI,thick,densely dashdotted] table[x=t,y expr=10*\thisrow{x}]{data/step_tau_AV.dat}; \addlegendentry{avance de phase}
+ \ifcorrige
+ \addplot[corr!60,thin,domain=0:4,samples=2,forget plot]{10.5}; \addplot[corr!60,thin,domain=0:4,samples=2,forget plot]{9.5};
+ \node[corr,font=\scriptsize,anchor=north west,fill=white,inner sep=1pt] at (axis cs:2.3,9.3) {PD : $D_{1\%}\approx14\,\%$, $t_{5\%}\approx2{,}0$ s};
+ \node[corr,font=\scriptsize,anchor=south west,fill=white,inner sep=1pt] at (axis cs:1.1,12.9) {AV : $D_{1\%}\approx28\,\%$, $t_{5\%}\approx2{,}1$ s};
+ \draw[corr,densely dotted] (axis cs:2.03,0)--(axis cs:2.03,10.5);
+ \draw[corr,densely dotted] (axis cs:2.12,0)--(axis cs:2.12,10.5);
+ \fi
+\end{axis}
+\end{tikzpicture}
+\end{fig}
+\cor{PD : $D_{1\%}\approx14\,\%$, $t_{5\%}\approx2{,}0$ s. \ Avance de phase : $D_{1\%}\approx28\,\%$, $t_{5\%}\approx2{,}1$ s.
+Le servomoteur augmente un peu le dépassement (moins de marge de phase) ; le cahier des charges reste respecté.}
+
+% =====================================================================
+\partie{Partie 4 -- Synthèse}
+
+\besoin{6cm}\question{Compléter le tableau de synthèse ci-dessous.}
+\begin{center}\small\renewcommand{\arraystretch}{1.35}
+\newcommand{\cc}[1]{\ifcorrige\textcolor{corr}{#1}\fi}
+\begin{tabular}{|l|l|*{5}{>{\centering\arraybackslash}p{2.05cm}|}}\hline
+\textbf{Modèle} & \textbf{Correcteur} & \textbf{Stabilité} & $M_\varphi$ & $M_G$ & $D_{1\%}$ & $t_{5\%}$\\\hline
+1 : gain pur & P & \cc{juste oscillant} & \cc{$0^\circ$} & \cc{infinie} & \cc{--} & \cc{--}\\\cline{2-7}
+ & PD & \cc{stable} & \cc{$76^\circ$} & \cc{infinie} & \cc{$13{,}5\,\%$} & \cc{$2{,}1$ s}\\\cline{2-7}
+ & avance & \cc{stable} & \cc{$53^\circ$} & \cc{infinie} & \cc{$25\,\%$} & \cc{$2{,}2$ s}\\\hline
+2 : 1\textsuperscript{er} ordre & P & \cc{instable} & \cc{$-2^\circ$} & \cc{--} & \cc{--} & \cc{--}\\\cline{2-7}
+ & PD & \cc{stable si $T_d>\tau$} & \cc{$72^\circ$} & \cc{infinie} & \cc{$14\,\%$} & \cc{$2{,}0$ s}\\\cline{2-7}
+ & avance & \cc{stable} & \cc{$50^\circ$} & \cc{$25$ dB} & \cc{$28\,\%$} & \cc{$2{,}1$ s}\\\hline
+\end{tabular}
+\end{center}
+
+\question{Conclure : quel correcteur retenir pour le banc ? À quelle condition le modèle à gain pur du servomoteur est-il suffisant ?}
+\cor{On retient l'\textbf{avance de phase} : elle respecte tout le cahier des charges avec les deux modèles, elle est réalisable et
+n'amplifie pas le bruit sans limite (contrairement au PD).\\
+Le modèle à gain pur suffit si la dynamique du servomoteur est \textbf{très rapide devant la bande passante} de la boucle :
+$\tau\,\omega_{c0dB}\ll1$ (ici $0{,}06$, soit $3{,}4^\circ$ de phase perdue) \textbf{et} si la marge de phase est suffisante pour
+absorber cette perte. Avec le P, la marge nulle rend la conclusion fausse : le modèle 1 dit \og oscillant\fg, la réalité est \og instable\fg.}
+
+% =====================================================================
+\partie{Annexe -- Gain et phase du correcteur à avance de phase}
+
+On étudie la partie dynamique du correcteur : \quad $C_0(p)=\dfrac{C(p)}{K_c}=\dfrac{1+aTp}{1+Tp}$ \quad avec $a>1$ et $T>0$.
+Elle possède un zéro en $-\frac{1}{aT}$ et un pôle en $-\frac1T$, d'où deux pulsations de cassure
+$\omega_1=\dfrac{1}{aT}<\omega_2=\dfrac{1}{T}$.
+
+\souspartie{1. Gain et phase}
+\[C_0(j\omega)=\frac{1+jaT\omega}{1+jT\omega}\qquad\Longrightarrow\qquad
+\left\{\begin{aligned}&\boxed{G_{dB}(\omega)=10\log\left(1+a^2T^2\omega^2\right)-10\log\left(1+T^2\omega^2\right)}\\[2pt]
+&\boxed{\varphi(\omega)=\arctan(aT\omega)-\arctan(T\omega)}\end{aligned}\right.\]
+Comme $a>1$, $aT\omega>T\omega$ et l'arc tangente est croissante : $\varphi(\omega)>0$ pour tout $\omega>0$. Le correcteur
+\textbf{avance} la phase, d'où son nom.
+
+\textbf{Phase aux pulsations de cassure.} Avec $\arctan1=45^\circ$ et $\arctan a=90^\circ-\arctan\frac1a$ :
+\[\varphi(\omega_1)=\arctan1-\arctan\frac1a=45^\circ-\arctan\frac1a,\qquad
+\varphi(\omega_2)=\arctan a-\arctan1=45^\circ-\arctan\frac1a=\varphi(\omega_1).\]
+Pour $a\gg1$, $\arctan\frac1a\approx\frac1a$ (en rad), d'où $\boxed{\varphi(\omega_1)=\varphi(\omega_2)\approx45^\circ-\frac{1}{a}\ \text{rad}\approx45^\circ-\frac{57^\circ}{a}}$
+\ (pour $a=9$ : $38{,}7^\circ$ exactement, $38{,}6^\circ$ avec l'approximation).
+
+\souspartie{2. Pulsation $\omega_m$ de la phase maximale}
+On annule la dérivée de la phase :
+\begin{align*}
+\frac{\dd\varphi}{\dd\omega}=\frac{aT}{1+a^2T^2\omega^2}-\frac{T}{1+T^2\omega^2}=0
+&\iff a\left(1+T^2\omega^2\right)=1+a^2T^2\omega^2\\
+&\iff a-1=aT^2\omega^2\,(a-1)
+\iff\boxed{\omega_m=\frac{1}{T\sqrt a}}
+\end{align*}
+(on simplifie par $a-1\neq0$). On remarque que $\omega_m=\sqrt{\omega_1\,\omega_2}$ : sur l'échelle logarithmique,
+$\log\omega_m=\frac12\left(\log\omega_1+\log\omega_2\right)$, donc $\omega_m$ est \textbf{au milieu} des deux cassures. La courbe de phase
+est d'ailleurs symétrique par rapport à $\omega_m$.
+
+\souspartie{3. Valeur $\varphi_m$ de la phase maximale}
+Avec $\tan(\alpha-\beta)=\dfrac{\tan\alpha-\tan\beta}{1+\tan\alpha\tan\beta}$ :
+\[\tan\varphi(\omega)=\frac{(a-1)\,T\omega}{1+a\,T^2\omega^2}
+\qquad\text{et en }\omega_m\ \left(T\omega_m=\tfrac{1}{\sqrt a}\right):\qquad
+\tan\varphi_m=\frac{(a-1)/\sqrt a}{1+1}=\frac{a-1}{2\sqrt a}.\]
+Alors $1+\tan^2\varphi_m=\dfrac{4a+(a-1)^2}{4a}=\dfrac{(a+1)^2}{4a}$, donc $\cos\varphi_m=\dfrac{2\sqrt a}{a+1}$ et
+$\sin\varphi_m=\tan\varphi_m\cos\varphi_m$ :
+\[\boxed{\sin\varphi_m=\frac{a-1}{a+1}}\qquad\Longleftrightarrow\qquad\boxed{a=\frac{1+\sin\varphi_m}{1-\sin\varphi_m}}\]
+La seconde forme sert au réglage : on choisit $a$ à partir de l'avance de phase $\varphi_m$ souhaitée.
+
+\souspartie{4. Gain en $\omega_m$}
+\[G_{dB}(\omega_m)=10\log(1+a)-10\log\left(1+\frac1a\right)=10\log\frac{1+a}{\frac{a+1}{a}}=\boxed{10\log a}\]
+C'est la moitié de $20\log a$ : en $\omega_m$, la courbe de gain réelle passe par le milieu du palier. Pour régler $K_c$ de sorte que
+$\omega_{c0dB}=\omega_m$, il faut donc tenir compte de ce gain $\sqrt a$ apporté par le correcteur : $|H_{BO}(j\omega_m)|=K_c\sqrt a\,|G(j\omega_m)|=1$.
+
+\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=5.4cm,xmin=0.1,xmax=100,ymin=-2,ymax=22,ytick={0,5,...,20},xticklabels={},xlabel={}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \addplot[bleuSI,very thick,densely dashed] coordinates {(0.1,0) (1,0) (9,19.08) (100,19.08)};
+ \addplot[bleuSI,thick,domain=0.1:100,samples=200]{10*log10(1+x^2)-10*log10(1+x^2/81)};
+ \draw[gray,densely dotted] (axis cs:3,-2)--(axis cs:3,9.54);
+ \node[font=\scriptsize,anchor=north west,fill=white,inner sep=1pt] at (axis cs:3.1,9.2) {$10\log a$};
+ \node[font=\scriptsize,anchor=south east,fill=white,inner sep=1pt] at (axis cs:0.95,3.3) {$\approx3$ dB};
+ \node[font=\scriptsize,anchor=north west,fill=white,inner sep=1pt] at (axis cs:9.5,16) {$\approx20\log a-3$ dB};
+ \node[font=\scriptsize,anchor=south,fill=white,inner sep=1pt] at (axis cs:40,19.6) {$20\log a$};
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=5.4cm,xmin=0.1,xmax=100,ymin=-5,ymax=100,ytick={0,15,...,90},
+  xtick={0.1,1,3,9,100},xticklabels={$10^{-1}$,$\omega_1=\frac{1}{aT}$,$\omega_m$,$\omega_2=\frac1T$,$10^2$}]
+ \addplot[black,thin,domain=0.1:100,samples=2]{0};
+ \addplot[bleuSI,very thick,densely dashed] coordinates {(0.1,0) (1,0) (1,90) (9,90) (9,0) (100,0)};
+ \addplot[bleuSI,thick,domain=0.1:100,samples=200]{atan(x)-atan(x/9)};
+ \draw[gray,densely dotted] (axis cs:3,-5)--(axis cs:3,53.1);
+ \node[font=\scriptsize,anchor=south,fill=white,inner sep=1pt] at (axis cs:3,55) {$\varphi_m$};
+ \node[font=\scriptsize,anchor=east,fill=white,inner sep=1pt] at (axis cs:0.95,38.7) {$\varphi(\omega_1)$};
+ \node[font=\scriptsize,anchor=west,fill=white,inner sep=1pt] at (axis cs:9.5,38.7) {$\varphi(\omega_2)$};
+\end{semilogxaxis}
+\end{tikzpicture}\\
+{\footnotesize\color{grisTexte}Bode de $C_0$ pour $a=9$, $T=\frac19$ s : asymptotes en tirets, courbes réelles en trait plein.}
+\end{fig}
+
+\end{document}

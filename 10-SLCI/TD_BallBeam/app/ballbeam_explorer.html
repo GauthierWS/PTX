@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ball on beam : explorateur Bode et réponse indicielle</title>
+<style>
+  :root { --bleu:#00468c; --rouge:#b3261e; --orange:#c76a00; --vert:#1b7a3c; --gris:#5b6470; --fond:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#1d2430; background:var(--fond); }
+  header { background:var(--bleu); color:#fff; padding:10px 18px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; font-weight:600; }
+  header span { font-size:13px; opacity:.85; }
+  main { display:grid; grid-template-columns: 330px 1fr; gap:14px; padding:14px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .panel { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:12px 14px; }
+  .panel h2 { font-size:14px; margin:0 0 8px; color:var(--bleu); text-transform:uppercase; letter-spacing:.03em; }
+  .panel + .panel { margin-top:12px; }
+  label.row { display:grid; grid-template-columns: 92px 1fr 62px; align-items:center; gap:8px; font-size:13px; margin:5px 0; }
+  label.row output { font-variant-numeric: tabular-nums; text-align:right; font-size:13px; }
+  input[type=range] { width:100%; }
+  .seg { display:flex; border:1px solid #c9ced6; border-radius:6px; overflow:hidden; margin:4px 0 8px; }
+  .seg button { flex:1; border:0; background:#fff; padding:6px 4px; font-size:13px; cursor:pointer; border-right:1px solid #c9ced6; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--bleu); color:#fff; }
+  .chk { font-size:13px; display:flex; gap:6px; align-items:center; margin:4px 0; }
+  .presets { display:flex; flex-wrap:wrap; gap:5px; }
+  .presets button { font-size:12px; padding:4px 7px; border:1px solid #c9ced6; background:#fff; border-radius:5px; cursor:pointer; }
+  .presets button:hover { border-color:var(--bleu); color:var(--bleu); }
+  .btn { font-size:12px; padding:5px 8px; border:1px solid var(--bleu); color:var(--bleu); background:#fff; border-radius:5px; cursor:pointer; margin-top:4px; }
+  .tf { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size:15px; background:#f2f5fa; padding:6px 8px; border-radius:6px; margin:6px 0; line-height:1.5; }
+  .plots { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 1300px) { .plots { grid-template-columns: 1fr; } }
+  canvas { width:100%; height:300px; display:block; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
+  .kpi { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:8px 10px; }
+  .kpi .l { font-size:12px; color:var(--gris); }
+  .kpi .v { font-size:19px; font-weight:600; font-variant-numeric: tabular-nums; margin-top:2px; }
+  .kpi .s { font-size:11px; margin-top:2px; }
+  .ok { color:var(--vert); } .ko { color:var(--rouge); } .warn { color:var(--orange); }
+  .explain { font-size:14px; line-height:1.5; }
+  .explain p { margin:6px 0; }
+  .explain .tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:10px; background:#e9eef6; color:var(--bleu); margin-right:4px; }
+  .legend { font-size:12px; color:var(--gris); display:flex; gap:14px; flex-wrap:wrap; margin-top:4px; }
+  .legend i { display:inline-block; width:18px; height:0; border-top:3px solid; vertical-align:middle; margin-right:4px; }
+  .legend i.d { border-top-style:dashed; }
+  table.poles { font-size:13px; border-collapse:collapse; width:100%; }
+  table.poles td { padding:2px 4px; border-bottom:1px solid #eef0f3; font-variant-numeric: tabular-nums; }
+  small.note { color:var(--gris); font-size:12px; display:block; margin-top:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ball on beam : explorateur de correcteurs</h1>
+  <span>Bode de la FTBO, réponse à un échelon de 10 cm, marges, pôles et cahier des charges, en direct</span>
+</header>
+<main>
+<div>
+  <div class="panel">
+    <h2>Scénarios du TD</h2>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Modèle du servomoteur</h2>
+    <div class="seg" id="segModel">
+      <button data-v="1">Modèle 1 : gain pur</button><button data-v="2">Modèle 2 : 1er ordre</button>
+    </div>
+    <label class="row" id="rowTau"><span>τ (s)</span><input type="range" id="tau" min="0.005" max="0.2" step="0.005"><output id="oTau"></output></label>
+    <label class="chk"><input type="checkbox" id="compare"> Superposer l'autre modèle (même correcteur)</label>
+    <div class="tf" id="tfG"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Correcteur</h2>
+    <div class="seg" id="segCorr">
+      <button data-v="P">P</button><button data-v="PD">PD</button><button data-v="AV">Avance de phase</button>
+    </div>
+    <div id="pP">
+      <label class="row"><span>K<sub>p</sub>·k (s⁻²)</span><input type="range" id="Kpk" min="0.5" max="40" step="0.5"><output id="oKpk"></output></label>
+    </div>
+    <div id="pPD">
+      <label class="row"><span>T<sub>d</sub> (s)</span><input type="range" id="Td" min="0.01" max="3" step="0.01"><output id="oTd"></output></label>
+      <button class="btn" id="btnXi">Régler T<sub>d</sub> pour ξ = 1</button>
+    </div>
+    <div id="pAV">
+      <label class="row"><span>K<sub>c</sub>·k (s⁻²)</span><input type="range" id="Kck" min="0.2" max="60" step="0.1"><output id="oKck"></output></label>
+      <label class="row"><span>a</span><input type="range" id="a" min="1.5" max="30" step="0.5"><output id="oa"></output></label>
+      <label class="row"><span>T (s)</span><input type="range" id="T" min="0.01" max="1" step="0.001"><output id="oT"></output></label>
+      <button class="btn" id="btnWm">Régler K<sub>c</sub> pour ω<sub>c0dB</sub> = ω<sub>m</sub></button>
+    </div>
+    <div class="tf" id="tfC"></div>
+    <small class="note">k = 5g/7 ≈ 7 m·s⁻²·rad⁻¹. On règle directement le produit K·k (en s⁻²) : K<sub>p</sub> = (K<sub>p</sub>·k)/7 en rad/m.</small>
+  </div>
+
+  <div class="panel">
+    <h2>Affichage</h2>
+    <label class="chk"><input type="checkbox" id="asym" checked> Asymptotes de Bode</label>
+    <label class="chk"><input type="checkbox" id="showC"> Bode du correcteur seul</label>
+    <label class="chk"><input type="checkbox" id="marg" checked> Marges sur les courbes</label>
+    <label class="chk"><input type="checkbox" id="band" checked> Bande ±5 % et dépassement</label>
+    <label class="row"><span>Durée (s)</span><input type="range" id="tmax" min="1" max="20" step="1"><output id="otmax"></output></label>
+  </div>
+</div>
+
+<div>
+  <div class="kpis" id="kpis"></div>
+  <div class="plots">
+    <div class="panel"><h2>Bode de la FTBO : gain</h2><canvas id="cG" height="300"></canvas>
+      <div class="legend" id="legB"></div></div>
+    <div class="panel"><h2>Réponse à un échelon x<sub>c</sub> = 10 cm</h2><canvas id="cS" height="300"></canvas>
+      <div class="legend" id="legS"></div></div>
+    <div class="panel"><h2>Bode de la FTBO : phase</h2><canvas id="cP" height="300"></canvas></div>
+    <div class="panel"><h2>Ce qu'il faut retenir</h2><div class="explain" id="explain"></div>
+      <h2 style="margin-top:12px">Pôles de la boucle fermée</h2><table class="poles" id="poles"></table></div>
+  </div>
+</div>
+</main>
+
+<script>
+"use strict";
+// ======================= Modèle =======================
+const K_BILLE = 7.0;      // k = 5g/7
+const DEG = 180 / Math.PI;
+
+const S = { model: 2, tau: 0.02, corr: "AV", Kpk: 4, Td: 1, Kck: 3, a: 9, T: 1/9, compare: false,
+            asym: true, showC: false, marg: true, band: true, tmax: 4 };
+
+const PRESETS = [
+  ["Q5 : P, gain pur",     { model:1, corr:"P",  Kpk:4 }],
+  ["Q16 : P, 1er ordre",   { model:2, corr:"P",  Kpk:4, compare:true, tmax:15 }],
+  ["Q8 : PD, gain pur",    { model:1, corr:"PD", Kpk:4, Td:1 }],
+  ["Q19 : PD, 1er ordre",  { model:2, corr:"PD", Kpk:4, Td:1 }],
+  ["PD instable (T_d < τ)", { model:2, corr:"PD", Kpk:4, Td:0.015, tau:0.02, tmax:10 }],
+  ["Q11 : avance, gain pur",{ model:1, corr:"AV", Kck:3, a:9, T:1/9 }],
+  ["Q20 : avance, 1er ordre",{ model:2, corr:"AV", Kck:3, a:9, T:1/9 }],
+  ["Q21 : τ = 48 ms",       { model:2, corr:"AV", Kck:3, a:9, T:1/9, tau:0.048 }],
+  ["Q22 : K_c × 17",        { model:2, corr:"AV", Kck:51, a:9, T:1/9, tmax:4 }],
+];
+
+// FTBO sous forme de facteurs : gain statique "K / p^2", zéros (1+c p), pôles (1+c p)
+function ftbo(st, model) {
+  const z = [], pl = [];
+  let K;
+  if (st.corr === "P")  { K = st.Kpk; }
+  if (st.corr === "PD") { K = st.Kpk; z.push(st.Td); }
+  if (st.corr === "AV") { K = st.Kck; z.push(st.a * st.T); pl.push(st.T); }
+  if (model === 2) pl.push(st.tau);
+  return { K, z, pl, nInt: 2 };
+}
+function corrOnly(st) {
+  if (st.corr === "P")  return { K: 1, z: [], pl: [], nInt: 0 };
+  if (st.corr === "PD") return { K: 1, z: [st.Td], pl: [], nInt: 0 };
+  return { K: 1, z: [st.a * st.T], pl: [st.T], nInt: 0 };
+}
+// gain (dB) et phase (°) réels, phase par somme d'arguments (pas de problème de modulo)
+function freq(H, w) {
+  let m = 20*Math.log10(H.K) - 20*H.nInt*Math.log10(w), ph = -90*H.nInt;
+  for (const c of H.z)  { m += 10*Math.log10(1 + c*c*w*w); ph += Math.atan(c*w)*DEG; }
+  for (const c of H.pl) { m -= 10*Math.log10(1 + c*c*w*w); ph -= Math.atan(c*w)*DEG; }
+  return [m, ph];
+}
+function freqAsym(H, w) {
+  let m = 20*Math.log10(H.K) - 20*H.nInt*Math.log10(w), ph = -90*H.nInt;
+  for (const c of H.z)  { if (c*w > 1) { m += 20*Math.log10(c*w); ph += 90; } }
+  for (const c of H.pl) { if (c*w > 1) { m -= 20*Math.log10(c*w); ph -= 90; } }
+  return [m, ph];
+}
+// polynômes (puissances croissantes)
+const pmul = (a, b) => { const r = new Array(a.length + b.length - 1).fill(0);
+  a.forEach((x,i) => b.forEach((y,j) => r[i+j] += x*y)); return r; };
+const padd = (a, b) => { const n = Math.max(a.length, b.length), r = [];
+  for (let i = 0; i < n; i++) r.push((a[i]||0) + (b[i]||0)); return r; };
+function polys(H) {
+  let N = [H.K], D = [1];
+  for (const c of H.z)  N = pmul(N, [1, c]);
+  for (const c of H.pl) D = pmul(D, [1, c]);
+  for (let i = 0; i < H.nInt; i++) D = pmul(D, [0, 1]);
+  return { N, D };
+}
+// racines d'un polynôme (Durand-Kerner), coefficients croissants
+function roots(c) {
+  c = c.slice(); while (c.length > 1 && Math.abs(c[c.length-1]) < 1e-14) c.pop();
+  const n = c.length - 1; if (n < 1) return [];
+  const an = c[n], a = c.map(x => x/an);
+  let z = []; const R = 1 + Math.max(...a.slice(0, n).map(Math.abs));
+  for (let k = 0; k < n; k++) z.push([R*Math.cos(2*Math.PI*k/n + 0.4), R*Math.sin(2*Math.PI*k/n + 0.4)]);
+  const mul = (p,q) => [p[0]*q[0]-p[1]*q[1], p[0]*q[1]+p[1]*q[0]];
+  const div = (p,q) => { const d = q[0]*q[0]+q[1]*q[1]; return [(p[0]*q[0]+p[1]*q[1])/d, (p[1]*q[0]-p[0]*q[1])/d]; };
+  for (let it = 0; it < 600; it++) {
+    let delta = 0;
+    z = z.map((zi, i) => {
+      let num = [1, 0];                       // évaluation de Horner
+      num = [a[n], 0]; for (let k = n-1; k >= 0; k--) { num = mul(num, zi); num[0] += a[k]; }
+      let den = [1, 0];
+      z.forEach((zj, j) => { if (j !== i) den = mul(den, [zi[0]-zj[0], zi[1]-zj[1]]); });
+      const q = div(num, den); delta = Math.max(delta, Math.hypot(q[0], q[1]));
+      return [zi[0]-q[0], zi[1]-q[1]];
+    });
+    if (delta < 1e-12) break;
+  }
+  return z.map(r => [Math.abs(r[0]) < 1e-9 ? 0 : r[0], Math.abs(r[1]) < 1e-9 ? 0 : r[1]]);
+}
+// réponse indicielle de N/(N+D) par représentation d'état (forme compagne) + RK4
+function step(H, tmax) {
+  const { N, D } = polys(H);
+  const Den = padd(N, D);
+  const n = Den.length - 1, an = Den[n];
+  const a = Den.map(x => x/an), b = N.map(x => x/an);
+  while (b.length < n) b.push(0);
+  // x' = A x + B u ; y = C x  (forme compagne de commandabilité, numérateur de degré < n)
+  const f = (x, u) => { const dx = new Array(n);
+    for (let i = 0; i < n-1; i++) dx[i] = x[i+1];
+    let s = u; for (let i = 0; i < n; i++) s -= a[i]*x[i]; dx[n-1] = s; return dx; };
+  const out = x => { let s = 0; for (let i = 0; i < n; i++) s += b[i]*x[i]; return s; };
+  const fastest = Math.max(...roots(Den).map(r => Math.hypot(r[0], r[1])), 1);
+  const dt = Math.min(tmax/2000, 0.2/fastest);
+  const nS = Math.ceil(tmax/dt), every = Math.max(1, Math.floor(nS/1500));
+  let x = new Array(n).fill(0); const T = [0], Y = [0];
+  for (let k = 1; k <= nS; k++) {
+    const k1 = f(x,1), x2 = x.map((v,i)=>v+dt/2*k1[i]), k2 = f(x2,1), x3 = x.map((v,i)=>v+dt/2*k2[i]),
+          k3 = f(x3,1), x4 = x.map((v,i)=>v+dt*k3[i]), k4 = f(x4,1);
+    x = x.map((v,i) => v + dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+    if (k % every === 0) { const y = out(x); T.push(k*dt); Y.push(y); if (Math.abs(y) > 1e3) break; }
+  }
+  return { T, Y, Den };
+}
+// marges
+const W = []; for (let i = 0; i <= 800; i++) W.push(Math.pow(10, -1 + 4*i/800));
+function bisect(fn, lo, hi) { // fn change de signe entre lo et hi (log)
+  let flo = fn(lo);
+  for (let i = 0; i < 60; i++) { const mid = Math.sqrt(lo*hi), fm = fn(mid);
+    if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else hi = mid; }
+  return Math.sqrt(lo*hi);
+}
+function margins(H) {
+  const g = w => freq(H, w)[0], p = w => freq(H, w)[1] + 180;
+  let wc = null, w180 = null;
+  for (let i = 1; i < W.length; i++) if (g(W[i-1]) > 0 && g(W[i]) <= 0) { wc = bisect(g, W[i-1], W[i]); break; }
+  for (let i = 1; i < W.length; i++) { const a = p(W[i-1]), b = p(W[i]);
+    if (Math.abs(a) > 1e-9 && Math.abs(b) > 1e-9 && (a > 0) !== (b > 0)) { w180 = bisect(p, W[i-1], W[i]); break; } }
+  const phc = wc ? freq(H, wc)[1] : null;
+  const Mphi = wc ? 180 + phc : null;
+  const MG = w180 ? -g(w180) : null;
+  // phase identiquement égale à -180° (double intégrateur pur + P)
+  const flat = W.every(w => Math.abs(p(w)) < 1e-9);
+  return { wc, phc, Mphi, w180, MG, flat };
+}
+function stepIndicators(T, Y) {
+  const yf = 1, n = Y.length; let ymax = -1e9, tpk = 0;
+  Y.forEach((y,i) => { if (y > ymax) { ymax = y; tpk = T[i]; } });
+  let t5 = null; for (let i = n-1; i >= 0; i--) if (Math.abs(Y[i]-yf) > 0.05) { t5 = i < n-1 ? T[i+1] : null; break; }
+  return { D1: ymax - 1, tpk, t5 };
+}
+
+// ======================= Tracés =======================
+function setupCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight || 300;
+  cv.width = w*dpr; cv.height = h*dpr; const ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w, h };
+}
+function plot(cv, o) {
+  const { ctx, w, h } = setupCanvas(cv);
+  const L = 52, R = 12, Tm = 10, B = 34, pw = w-L-R, ph = h-Tm-B;
+  const X = v => L + (o.xlog ? (Math.log10(v)-Math.log10(o.xmin))/(Math.log10(o.xmax)-Math.log10(o.xmin)) : (v-o.xmin)/(o.xmax-o.xmin)) * pw;
+  const Yp = v => Tm + (1 - (v-o.ymin)/(o.ymax-o.ymin)) * ph;
+  ctx.clearRect(0,0,w,h); ctx.font = "11px system-ui, sans-serif";
+  // grille
+  ctx.strokeStyle = "#e6e9ee"; ctx.lineWidth = 1; ctx.fillStyle = "#5b6470";
+  if (o.xlog) {
+    for (let d = Math.floor(Math.log10(o.xmin)); d < Math.log10(o.xmax); d++)
+      for (let m = 1; m < 10; m++) { const v = m*Math.pow(10,d); if (v < o.xmin || v > o.xmax) continue;
+        ctx.strokeStyle = m === 1 ? "#cfd5dd" : "#eef0f3"; ctx.beginPath(); ctx.moveTo(X(v),Tm); ctx.lineTo(X(v),Tm+ph); ctx.stroke();
+        if (m === 1) { ctx.textAlign = "center"; ctx.fillText(v >= 1 ? String(v) : v.toString(), X(v), Tm+ph+14); } }
+    ctx.textAlign = "center"; ctx.fillText(String(o.xmax), X(o.xmax)-8, Tm+ph+14);
+  } else {
+    for (let v = o.xmin; v <= o.xmax + 1e-9; v += o.xstep) { ctx.strokeStyle = "#e6e9ee";
+      ctx.beginPath(); ctx.moveTo(X(v),Tm); ctx.lineTo(X(v),Tm+ph); ctx.stroke();
+      ctx.textAlign = "center"; ctx.fillText(+v.toFixed(2), X(v), Tm+ph+14); }
+  }
+  for (let v = Math.ceil(o.ymin/o.ystep)*o.ystep; v <= o.ymax + 1e-9; v += o.ystep) {
+    ctx.strokeStyle = "#e6e9ee"; ctx.beginPath(); ctx.moveTo(L,Yp(v)); ctx.lineTo(L+pw,Yp(v)); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(+v.toFixed(1), L-5, Yp(v)+4);
+  }
+  ctx.strokeStyle = "#9aa3ae"; ctx.strokeRect(L, Tm, pw, ph);
+  ctx.textAlign = "center"; ctx.fillText(o.xlabel, L+pw/2, h-4);
+  ctx.save(); ctx.translate(12, Tm+ph/2); ctx.rotate(-Math.PI/2); ctx.fillText(o.ylabel, 0, 0); ctx.restore();
+  // repères
+  ctx.save(); ctx.beginPath(); ctx.rect(L, Tm, pw, ph); ctx.clip();
+  (o.hlines||[]).forEach(l => { ctx.strokeStyle = l.color; ctx.lineWidth = l.width||1.2; ctx.setLineDash(l.dash||[]);
+    ctx.beginPath(); ctx.moveTo(L, Yp(l.y)); ctx.lineTo(L+pw, Yp(l.y)); ctx.stroke(); });
+  (o.bands||[]).forEach(b => { ctx.fillStyle = b.color; ctx.fillRect(L, Yp(b.y2), pw, Yp(b.y1)-Yp(b.y2)); });
+  (o.series||[]).forEach(s => { ctx.strokeStyle = s.color; ctx.lineWidth = s.width||2; ctx.setLineDash(s.dash||[]);
+    ctx.beginPath(); let started = false;
+    s.x.forEach((xv,i) => { const yv = s.y[i]; if (!isFinite(yv)) { started = false; return; }
+      const px = X(xv), py = Yp(Math.max(o.ymin-1e3, Math.min(o.ymax+1e3, yv)));
+      if (!started) { ctx.moveTo(px,py); started = true; } else ctx.lineTo(px,py); });
+    ctx.stroke(); });
+  ctx.setLineDash([]);
+  (o.vlines||[]).forEach(l => { ctx.strokeStyle = l.color; ctx.lineWidth = 1.2; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(X(l.x), Yp(l.y1 ?? o.ymin)); ctx.lineTo(X(l.x), Yp(l.y2 ?? o.ymax)); ctx.stroke(); ctx.setLineDash([]);
+    if (l.label) { ctx.fillStyle = l.color; ctx.textAlign = "left"; ctx.fillText(l.label, X(l.x)+4, Yp(l.ly ?? o.ymax) + 12); } });
+  (o.arrows||[]).forEach(a => { ctx.strokeStyle = a.color; ctx.fillStyle = a.color; ctx.lineWidth = 2.2;
+    const x = X(a.x), y1 = Yp(a.y1), y2 = Yp(a.y2); ctx.beginPath(); ctx.moveTo(x,y1); ctx.lineTo(x,y2); ctx.stroke();
+    [[y1,y2],[y2,y1]].forEach(([p,q]) => { const s = q > p ? -1 : 1; ctx.beginPath(); ctx.moveTo(x, p);
+      ctx.lineTo(x-4, p+s*7); ctx.lineTo(x+4, p+s*7); ctx.closePath(); ctx.fill(); });
+    ctx.font = "bold 12px system-ui"; ctx.textAlign = "left";
+    ctx.fillText(a.label, x+7, (y1+y2)/2+4); ctx.font = "11px system-ui"; });
+  (o.texts||[]).forEach(t => { ctx.fillStyle = t.color; ctx.textAlign = t.align||"left"; ctx.font = t.font||"12px system-ui";
+    ctx.fillText(t.s, X(t.x), Yp(t.y)); });
+  ctx.restore();
+}
+
+// ======================= Interface =======================
+const $ = id => document.getElementById(id);
+const fmt = (v, d=2) => v === null || v === undefined || !isFinite(v) ? "—" : v.toFixed(d).replace(".", ",");
+const COL = { main:"#00468c", other:"#c76a00", corr:"#1b7a3c", asym:"#8a94a3", marg:"#b3261e" };
+
+function syncUI() {
+  document.querySelectorAll("#segModel button").forEach(b => b.classList.toggle("on", +b.dataset.v === S.model));
+  document.querySelectorAll("#segCorr button").forEach(b => b.classList.toggle("on", b.dataset.v === S.corr));
+  $("rowTau").style.opacity = S.model === 2 || S.compare ? 1 : 0.45;
+  $("pPD").style.display = S.corr === "PD" ? "" : "none";
+  $("pAV").style.display = S.corr === "AV" ? "" : "none";
+  $("pP").style.display  = S.corr === "AV" ? "none" : "";
+  for (const k of ["tau","Kpk","Td","Kck","a","T","tmax"]) $(k).value = S[k];
+  for (const k of ["compare","asym","showC","marg","band"]) $(k).checked = S[k];
+  $("oTau").textContent = (S.tau*1000).toFixed(0) + " ms";
+  $("oKpk").textContent = fmt(S.Kpk, 1); $("oTd").textContent = fmt(S.Td, 2);
+  $("oKck").textContent = fmt(S.Kck, 1); $("oa").textContent = fmt(S.a, 1); $("oT").textContent = fmt(S.T, 3);
+  $("otmax").textContent = S.tmax + " s";
+  $("tfG").innerHTML = S.model === 1
+    ? "G(p) = Θ<sub>c</sub> → X : &nbsp;<b>k / p²</b> &nbsp;(servo parfait, θ = θ<sub>c</sub>)"
+    : "G(p) = <b>k / [p² (1 + τp)]</b> &nbsp;τ = " + (S.tau*1000).toFixed(0) + " ms";
+  const kp = (S.Kpk / K_BILLE), kc = (S.Kck / K_BILLE);
+  $("tfC").innerHTML = S.corr === "P" ? `C(p) = K<sub>p</sub> = ${fmt(kp,3)} rad/m`
+    : S.corr === "PD" ? `C(p) = K<sub>p</sub>(1 + T<sub>d</sub>p), K<sub>p</sub> = ${fmt(kp,3)} rad/m, T<sub>d</sub> = ${fmt(S.Td,2)} s`
+    : `C(p) = K<sub>c</sub>(1 + aTp)/(1 + Tp), K<sub>c</sub> = ${fmt(kc,3)} rad/m<br>ω<sub>m</sub> = 1/(T√a) = ${fmt(1/(S.T*Math.sqrt(S.a)),2)} rad/s, φ<sub>m</sub> = ${fmt(Math.asin((S.a-1)/(S.a+1))*DEG,1)}°`;
+}
+
+function analyse(model) {
+  const H = ftbo(S, model), m = margins(H), st = step(H, S.tmax);
+  const P = roots(st.Den), stable = P.every(r => r[0] < -1e-7), limite = !stable && P.every(r => r[0] <= 1e-7);
+  const ind = stable ? stepIndicators(st.T, st.Y) : null;
+  return { H, m, st, P, stable, limite, ind };
+}
+
+function render() {
+  syncUI();
+  const A = analyse(S.model), B = S.compare ? analyse(S.model === 1 ? 2 : 1) : null;
+  // ----- Bode -----
+  const Gs = [], Ps = [], gs = [], ps = [];
+  W.forEach(w => { const [g,p] = freq(A.H,w); Gs.push(g); Ps.push(p); const [ga,pa] = freqAsym(A.H,w); gs.push(ga); ps.push(pa); });
+  const ser = [], serP = [];
+  if (S.asym) { ser.push({ x:W, y:gs, color:COL.asym, width:1.6, dash:[6,4] }); serP.push({ x:W, y:ps, color:COL.asym, width:1.6, dash:[6,4] }); }
+  if (B) { const g2 = [], p2 = []; W.forEach(w => { const [g,p] = freq(B.H,w); g2.push(g); p2.push(p); });
+    ser.push({ x:W, y:g2, color:COL.other, width:1.8, dash:[2,3] }); serP.push({ x:W, y:p2, color:COL.other, width:1.8, dash:[2,3] }); }
+  if (S.showC) { const C = corrOnly(S), gc = [], pc = []; W.forEach(w => { const [g,p] = freq(C,w); gc.push(g); pc.push(p); });
+    ser.push({ x:W, y:gc, color:COL.corr, width:1.8 }); serP.push({ x:W, y:pc, color:COL.corr, width:1.8 }); }
+  ser.push({ x:W, y:Gs, color:COL.main, width:2.4 }); serP.push({ x:W, y:Ps, color:COL.main, width:2.4 });
+  const m = A.m, vG = [], vP = [], arG = [], arP = [];
+  if (S.marg && m.wc) {
+    vG.push({ x:m.wc, color:COL.marg, label:"ω_c0dB = " + fmt(m.wc,2) + " rad/s", ly:12 });
+    vP.push({ x:m.wc, color:COL.marg });
+    if (m.Mphi !== null && Math.abs(m.Mphi) > 0.3) arP.push({ x:m.wc, y1:-180, y2:m.phc, color:COL.marg, label:"Mφ = " + fmt(m.Mphi,1) + "°" });
+  }
+  if (S.marg && m.w180) {
+    const g180 = freq(A.H, m.w180)[0];
+    vP.push({ x:m.w180, color:"#7a1fa2", label:"ω₋₁₈₀ = " + fmt(m.w180,1), ly:-185 });
+    vG.push({ x:m.w180, color:"#7a1fa2" });
+    arG.push({ x:m.w180, y1:0, y2:g180, color:"#7a1fa2", label:"MG = " + fmt(m.MG,1) + " dB" });
+  }
+  const gmax = 60, gmin = -100;
+  plot($("cG"), { xlog:true, xmin:0.1, xmax:1000, ymin:gmin, ymax:gmax, ystep:20, xlabel:"ω (rad/s)", ylabel:"G (dB)",
+    series:ser, hlines:[{ y:0, color:"#1d2430", width:1.2 }], vlines:vG, arrows:arG });
+  const pmin = Math.min(-270, Math.floor(Math.min(...Ps)/45)*45), pmax = Math.max(-90, Math.ceil(Math.max(...Ps, S.showC ? 90 : -90)/45)*45);
+  plot($("cP"), { xlog:true, xmin:0.1, xmax:1000, ymin:pmin, ymax:pmax, ystep:45, xlabel:"ω (rad/s)", ylabel:"φ (°)",
+    series:serP, hlines:[{ y:-180, color:"#1d2430", width:1.2 }], vlines:vP, arrows:arP });
+  $("legB").innerHTML = `<span><i style="border-color:${COL.main}"></i>FTBO (modèle ${S.model})</span>`
+    + (S.asym ? `<span><i class="d" style="border-color:${COL.asym}"></i>asymptotes</span>` : "")
+    + (B ? `<span><i class="d" style="border-color:${COL.other}"></i>modèle ${S.model === 1 ? 2 : 1}</span>` : "")
+    + (S.showC ? `<span><i style="border-color:${COL.corr}"></i>correcteur C(p)/K</span>` : "");
+  // ----- réponse indicielle -----
+  const sser = [], cap = v => Math.max(-60, Math.min(60, 10*v));
+  if (B) sser.push({ x:B.st.T, y:B.st.Y.map(cap), color:COL.other, width:1.8, dash:[5,4] });
+  sser.push({ x:A.st.T, y:A.st.Y.map(cap), color:COL.main, width:2.4 });
+  let ymaxS = 14, yminS = 0;
+  const allY = A.st.Y.concat(B ? B.st.Y : []).map(cap);
+  ymaxS = Math.max(14, Math.ceil(Math.max(...allY)/2)*2); yminS = Math.min(0, Math.floor(Math.min(...allY)/2)*2);
+  const bands = [], vS = [], arS = [];
+  if (S.band) { bands.push({ y1:9.5, y2:10.5, color:"rgba(27,122,60,0.12)" });
+    if (A.ind) { if (A.ind.D1 > 0.005) arS.push({ x:A.ind.tpk, y1:10, y2:10*(1+A.ind.D1), color:COL.marg, label:"D₁ = " + fmt(100*A.ind.D1,1) + " %" });
+      if (A.ind.t5) vS.push({ x:A.ind.t5, color:COL.vert||"#1b7a3c", label:"t₅% = " + fmt(A.ind.t5,2) + " s", ly:yminS+ (ymaxS-yminS)*0.12 }); } }
+  const xstep = S.tmax <= 5 ? 0.5 : S.tmax <= 10 ? 1 : 2;
+  plot($("cS"), { xlog:false, xmin:0, xmax:S.tmax, xstep, ymin:yminS, ymax:ymaxS, ystep: ymaxS-yminS > 40 ? 10 : 2, xlabel:"t (s)", ylabel:"x (cm)",
+    series:sser, bands, hlines:[{ y:10, color:"#8a94a3", dash:[6,4] }], vlines:vS, arrows:arS });
+  $("legS").innerHTML = `<span><i style="border-color:${COL.main}"></i>modèle ${S.model}</span>`
+    + (B ? `<span><i class="d" style="border-color:${COL.other}"></i>modèle ${S.model === 1 ? 2 : 1}</span>` : "")
+    + `<span><i class="d" style="border-color:#8a94a3"></i>consigne 10 cm</span>`;
+  // ----- indicateurs -----
+  const k = [];
+  const stab = A.stable ? ["stable", "ok"] : A.limite ? ["juste oscillant", "warn"] : ["instable", "ko"];
+  k.push(["Stabilité (pôles)", stab[0], stab[1], ""]);
+  k.push(["ω<sub>c0dB</sub>", m.wc ? fmt(m.wc,2) + " rad/s" : "—", "", ""]);
+  const mphiTxt = m.wc ? fmt(m.Mphi,1) + "°" : "—";
+  k.push(["Marge de phase", mphiTxt, m.Mphi !== null && m.Mphi >= 45 ? "ok" : "ko", "CdC : ≥ 45°"]);
+  const phaseAbove = freq(A.H, 1)[1] > -180;   // sans croisement : phase toujours au-dessus (MG infinie) ou en dessous de -180°
+  const mgInf = !m.w180 && !m.flat && phaseAbove;
+  k.push(["Marge de gain", m.w180 ? fmt(m.MG,1) + " dB" : (mgInf ? "∞" : "—"), mgInf || (m.MG !== null && m.MG >= 10) ? "ok" : "ko",
+          m.w180 ? "ω₋₁₈₀ = " + fmt(m.w180,1) + " rad/s" : (mgInf ? "la phase ne coupe jamais −180°" : "phase toujours ≤ −180°")]);
+  k.push(["Dépassement D₁", A.ind ? fmt(100*A.ind.D1,1) + " %" : "—", A.ind && A.ind.D1 <= 0.30 ? "ok" : "ko", "CdC : ≤ 30 %"]);
+  k.push(["t₅%", A.ind && A.ind.t5 ? fmt(A.ind.t5,2) + " s" : "—", A.ind && A.ind.t5 && A.ind.t5 <= 2.5 ? "ok" : "ko", "CdC : ≤ 2,5 s"]);
+  $("kpis").innerHTML = k.map(([l,v,c,s]) => `<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("");
+  // ----- pôles -----
+  $("poles").innerHTML = A.P.slice().sort((p,q) => q[0]-p[0]).map(r => {
+    const re = r[0], im = r[1], c = re < -1e-7 ? "ok" : re > 1e-7 ? "ko" : "warn";
+    return `<tr><td class="${c}">${fmt(re,3)}${Math.abs(im) > 1e-6 ? (im > 0 ? " + " : " − ") + fmt(Math.abs(im),3) + " j" : ""}</td>
+            <td>${re < -1e-7 ? "partie réelle < 0" : re > 1e-7 ? "partie réelle > 0 : divergence" : "partie réelle nulle : oscillation entretenue"}</td></tr>`; }).join("");
+  // ----- explications -----
+  $("explain").innerHTML = explain(A, B);
+}
+
+function explain(A, B) {
+  const m = A.m, out = [];
+  const tag = t => `<span class="tag">${t}</span>`;
+  if (S.corr === "P") {
+    if (S.model === 1) out.push(`${tag("P, gain pur")} H<sub>BF</sub> = 1/(1 + p²/K<sub>p</sub>k) : ξ = 0, pôles ± j√(K<sub>p</sub>k). La phase de la FTBO vaut −180° à toutes les pulsations, donc <b>M<sub>φ</sub> = 0°</b> quel que soit K<sub>p</sub> : la bille oscille sans fin (période 2π/√(K<sub>p</sub>k) = ${fmt(2*Math.PI/Math.sqrt(S.Kpk),2)} s).`);
+    else out.push(`${tag("P, 1er ordre")} Équation caractéristique τp³ + p² + 0·p + K<sub>p</sub>k : le coefficient en p est nul, donc le système est <b>instable quel que soit K<sub>p</sub></b>. Le servo ajoute −arctan(τω) de phase : M<sub>φ</sub> = ${fmt(m.Mphi,1)}° &lt; 0.`);
+    out.push(`Augmenter K<sub>p</sub> déplace ω<sub>c0dB</sub> = √(K<sub>p</sub>k) mais ne remonte pas la phase : il faut une action <b>dérivée</b> ou une <b>avance de phase</b>.`);
+  }
+  if (S.corr === "PD") {
+    const xi = S.Td*Math.sqrt(S.Kpk)/2;
+    out.push(`${tag("PD")} Le zéro en −1/T<sub>d</sub> = ${fmt(-1/S.Td,2)} s⁻¹ apporte jusqu'à +90° de phase. Sans servo, H<sub>BF</sub> = (1 + T<sub>d</sub>p)/(1 + T<sub>d</sub>p + p²/K<sub>p</sub>k), ω<sub>0</sub> = ${fmt(Math.sqrt(S.Kpk),2)} rad/s, <b>ξ = ${fmt(xi,2)}</b>.`);
+    if (A.ind) out.push(`Le dépassement (${fmt(100*A.ind.D1,1)} %) existe même si ξ ≥ 1 : c'est l'effet du <b>zéro</b> de la FTBF, que les abaques du second ordre ne prennent pas en compte.`);
+    if (S.model === 2) out.push(`Avec le servo, stabilité (a₁a₂ &gt; a₀a₃) ⟺ <b>T<sub>d</sub> &gt; τ</b> : ici T<sub>d</sub> = ${fmt(S.Td,3)} s, τ = ${fmt(S.tau,3)} s → ${S.Td > S.tau ? "<span class='ok'>stable</span>" : "<span class='ko'>instable</span>"}.`);
+    out.push(`Défaut : le gain du PD croît de +20 dB/déc sans limite (bruit de mesure amplifié), et un PD pur n'est pas réalisable.`);
+  }
+  if (S.corr === "AV") {
+    const wm = 1/(S.T*Math.sqrt(S.a)), phim = Math.asin((S.a-1)/(S.a+1))*DEG;
+    out.push(`${tag("Avance de phase")} ω<sub>m</sub> = 1/(T√a) = ${fmt(wm,2)} rad/s, φ<sub>m</sub> = arcsin((a−1)/(a+1)) = ${fmt(phim,1)}°, gain en ω<sub>m</sub> : 10 log a = ${fmt(10*Math.log10(S.a),1)} dB.`);
+    if (m.wc) { const ecart = Math.abs(Math.log10(m.wc/wm));
+      out.push(ecart < 0.03 ? `ω<sub>c0dB</sub> ≈ ω<sub>m</sub> : l'avance maximale est placée là où se lit la marge de phase. <b>C'est le réglage optimal.</b>`
+        : `ω<sub>c0dB</sub> = ${fmt(m.wc,2)} rad/s ≠ ω<sub>m</sub> : on profite moins de l'avance. Bouton « Régler K<sub>c</sub> » pour placer ω<sub>c0dB</sub> = ω<sub>m</sub>.`); }
+    if (S.model === 2) out.push(`Le servo retire arctan(τω<sub>c0dB</sub>) ≈ ${m.wc ? fmt(Math.atan(S.tau*m.wc)*DEG,1) : "—"}° de phase et rend la <b>marge de gain finie</b> (la phase descend vers −270°).`);
+    out.push(`Gain borné à 20 log a = ${fmt(20*Math.log10(S.a),1)} dB en hautes fréquences : c'est un PD « filtré », réalisable.`);
+  }
+  if (B) {
+    const s1 = A.stable ? "stable" : A.limite ? "juste oscillant" : "instable", s2 = B.stable ? "stable" : B.limite ? "juste oscillant" : "instable";
+    out.push(`${tag("Comparaison")} Modèle ${S.model} : ${s1} ; modèle ${S.model === 1 ? 2 : 1} : ${s2}. ` +
+      (s1 !== s2 ? `<b>Le choix du modèle change la conclusion</b> : il n'y avait aucune marge pour absorber l'erreur de modèle.`
+                 : `Les conclusions sont les mêmes : la marge de phase absorbe le petit retard du servomoteur (τω<sub>c0dB</sub> ≪ 1).`));
+  }
+  return out.map(s => `<p>${s}</p>`).join("");
+}
+
+// ======================= Événements =======================
+const num = id => $(id).addEventListener("input", e => { S[id] = parseFloat(e.target.value); render(); });
+["tau","Kpk","Td","Kck","a","T","tmax"].forEach(num);
+["compare","asym","showC","marg","band"].forEach(id => $(id).addEventListener("change", e => { S[id] = e.target.checked; render(); }));
+document.querySelectorAll("#segModel button").forEach(b => b.onclick = () => { S.model = +b.dataset.v; render(); });
+document.querySelectorAll("#segCorr button").forEach(b => b.onclick = () => { S.corr = b.dataset.v; render(); });
+$("btnXi").onclick = () => { S.Td = Math.min(3, Math.max(0.01, 2/Math.sqrt(S.Kpk))); render(); };
+$("btnWm").onclick = () => { const wm = 1/(S.T*Math.sqrt(S.a)); S.Kck = Math.min(60, wm*wm/Math.sqrt(S.a)); render(); };
+const base = { model:2, tau:0.02, corr:"AV", Kpk:4, Td:1, Kck:3, a:9, T:1/9, compare:false, tmax:4 };
+$("presets").innerHTML = PRESETS.map((p,i) => `<button data-i="${i}">${p[0]}</button>`).join("");
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { Object.assign(S, base, PRESETS[+b.dataset.i][1]); render(); });
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

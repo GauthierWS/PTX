@@ -1,0 +1,13 @@
+Modeles Simulink du TD "Gamme : stabilite par les marges"
+
+1. Ouvrir MATLAB dans ce dossier.
+2. >> construire_modeles_gamme     % cree G1.slx ... G12.slx
+3. >> analyse_gamme                % marges (margin), Black (nichols), reponse indicielle
+   ou ouvrir un modele (ex. G7.slx) et lancer la simulation : s(t) s'affiche dans l'oscilloscope.
+
+gamme_cas.m contient les 12 couples correcteur/systeme : c'est le seul fichier a modifier
+pour changer un cas (memes valeurs que gen_gamme.py du TD).
+Remarques :
+- G9 : le PD (impropre) est realise par un gain et un bloc derivee.
+- G11 : retard pur par un bloc Transport Delay (0,1 s).
+- G8, G10, G12 sont instables : la sortie diverge, c'est attendu.

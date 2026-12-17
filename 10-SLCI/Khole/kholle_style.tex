@@ -1,0 +1,99 @@
+% Style commun des khôlles SLCI (sujet / corrigé)
+\input{SLCI_preambule.tex}
+\input{revision_style.tex}
+\usepackage{tabularx}
+\usetikzlibrary{patterns}
+\newgeometry{left=1.6cm,right=1.6cm,top=0.8cm,bottom=1.1cm,headheight=0pt,headsep=0pt,footskip=0.5cm}
+% ---- version corrigée ou non ----
+\newif\ifcorrige
+\providecommand{\versioncorrige}{0}
+\ifnum\versioncorrige=1 \corrigetrue\else\corrigefalse\fi
+\fancyhf{}
+\fancyfoot[C]{\small\color{grisTexte}\thepage}
+\renewcommand{\headrulewidth}{0pt}\renewcommand{\footrulewidth}{0pt}
+\setlength{\parskip}{3pt}
+\newtcolorbox{intro}[1][Présentation]{colback=white,colframe=bleuSI!60,boxrule=0.4pt,leftrule=3pt,arc=0pt,breakable,
+   left=6pt,right=4pt,title=#1,coltitle=bleuSI,colbacktitle=white,fonttitle=\bfseries,toptitle=1pt,bottomtitle=0pt}
+\newtcolorbox{hypo}[1]{colback=orange!5,colframe=orange!70!black,boxrule=0.6pt,title=#1,fonttitle=\bfseries\small,
+   left=4pt,right=4pt,top=2pt,bottom=2pt}
+\newtcolorbox{resultat}[1][Résultat à utiliser pour la suite]{colback=green!4,colframe=green!45!black,boxrule=0.5pt,
+   title=#1,fonttitle=\bfseries\small,left=4pt,right=4pt,top=2pt,bottom=2pt}
+
+\colorlet{corr}{red!75!black}
+\newcommand{\cor}[1]{\ifcorrige\par\begin{tcolorbox}[colback=red!3,colframe=corr!70,boxrule=0.4pt,leftrule=2.5pt,arc=0pt,
+  left=5pt,right=4pt,top=2pt,bottom=2pt,breakable,fontupper=\small\color{corr}]#1\end{tcolorbox}\fi}
+
+\renewcommand{\question}[1]{\besoin{3\baselineskip}\stepcounter{question}\par\smallskip\noindent\interlinepenalty=10000\hangindent=10mm\hangafter=1%
+  \makebox[10mm][l]{\textbf{\color{bleuSI}Q\thequestion.}}#1\par\nopagebreak\smallskip}
+\newcommand{\partie}[1]{\besoin{14\baselineskip}\bigskip{\color{bleuSI}\Large\bfseries #1}\par\nopagebreak\vspace{-2pt}{\color{bleuSI}\rule{\linewidth}{0.9pt}}\par\nopagebreak}
+\newcommand{\souspartie}[1]{\besoin{6\baselineskip}\medskip{\color{bleuSI}\large\bfseries #1}\par\nopagebreak\smallskip}
+
+% ---- figures insécables ----
+\usepackage{needspace}
+\makeatletter % besoin d'espace sans pénalité -100 (évite les sauts de page prématurés)
+\newcommand{\besoin}[1]{\par\penalty0\begingroup\dimen@=#1\relax\dimen@ii=\pagegoal\advance\dimen@ii-\pagetotal
+  \ifdim\dimen@>\dimen@ii\ifdim\dimen@ii>\z@\vfil\penalty-\@M\fi\fi\endgroup}
+\makeatother
+\newenvironment{fig}{\par\nopagebreak\smallskip\noindent\begin{minipage}{\linewidth}\centering}{\end{minipage}\par\smallskip}
+\AtBeginDocument{\shorthandoff{;:!?}}
+% ---- khôlle : en-tête, cahier des charges, abaques ----
+\newcommand{\enteteK}[3]{% numéro, titre, sous-titre
+  \noindent{\color{bleuSI}\Large\bfseries Khôlle #1 -- #2}\hfill\ifcorrige{\color{red!70!black}\bfseries Éléments de correction}\fi\par
+  \noindent{\small\itshape #3\hfill\color{grisTexte}\upshape Durée 1 h}\par
+  {\color{bleuSI}\rule{\linewidth}{1.2pt}}\par}
+\newenvironment{cdc}{\par\smallskip\begin{center}\small\renewcommand{\arraystretch}{1.2}%
+  \begin{tabular}{|l|l|l|}\hline\textbf{Exigence} & \textbf{Critère} & \textbf{Niveau}\\\hline}{\end{tabular}\end{center}}
+\newcommand{\abaqueDeux}{\begin{center}\footnotesize\renewcommand{\arraystretch}{1.15}
+ \begin{tabular}{|c|c|c|c|c|c|c|c|}\hline
+ $\xi$ & 0,2 & 0,35 & 0,43 & 0,5 & 0,6 & 0,7 & 1\\\hline
+ $D_{1\%}$ & 53 \% & 31 \% & 22 \% & 16 \% & 9,5 \% & 4,6 \% & 0\\\hline
+ $t_{5\%}\,\omega_0$ & 14 & 7,9 & 7 & 5,3 & 5,2 & 3 & 4,75\\\hline
+ $M_\varphi$ (2\textsuperscript{e} ordre classe 1 bouclé) & 23° & 38° & 46° & 52° & 59° & 65° & 76°\\\hline
+ \end{tabular}\\[1pt]{\scriptsize Second ordre $\dfrac{1}{1+\frac{2\xi}{\omega_0}p+\frac{p^2}{\omega_0^2}}$ : dépassement relatif, temps de réponse réduit, et marge de phase de la FTBO $\frac{\omega_0}{p\,(2\xi+p/\omega_0)}$ correspondante.}
+ \end{center}}
+% ---- Bode réel lu dans un fichier : \bodeR{fichier}{options gain}{options phase}{ajouts gain}{ajouts phase}
+% (fichier vide = grille vierge pour un tracé asymptotique)
+\newcommand{\bodeR}[5]{\begin{fig}
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeG,width=17.4cm,height=6.2cm,xmin=0.1,xmax=1000,xticklabels={},xlabel={},#2]
+ \addplot[black,thin,domain=0.001:100000,samples=2]{0};
+ \extraG
+ \if\relax\detokenize{#1}\relax\else\addplot[bleuSI,thick] table[x=w,y=G]{#1};\fi
+ \ifcorrige #4\fi
+\end{semilogxaxis}
+\end{tikzpicture}\\[-1mm]
+\begin{tikzpicture}
+\begin{semilogxaxis}[bodeP,width=17.4cm,height=5.6cm,xmin=0.1,xmax=1000,#3]
+ \addplot[black,thin,domain=0.001:100000,samples=2]{-180};
+ \extraP
+ \if\relax\detokenize{#1}\relax\else\addplot[bleuSI,thick] table[x=w,y=P]{#1};\fi
+ \ifcorrige #5\fi
+\end{semilogxaxis}
+\end{tikzpicture}
+\end{fig}\gdef\extraG{}\gdef\extraP{}}
+\gdef\extraG{}\gdef\extraP{}
+% ---- courbe temporelle : \tempo{options axe}{tracés}{ajouts corrigé}
+\newcommand{\tempo}[3]{\begin{fig}
+\begin{tikzpicture}
+\begin{axis}[rep,width=17.4cm,height=5.8cm,grid=both,grid style={gray!15},major grid style={gray!35},
+  tick label style={font=\tiny},legend cell align=left,legend style={font=\scriptsize,at={(0.98,0.04)},anchor=south east},xticklabel style={/pgf/number format/1000 sep={}},#1]
+ #2
+ \ifcorrige #3\fi
+\end{axis}
+\end{tikzpicture}
+\end{fig}}
+\newcommand{\mk}[3][]{\node[corr,font=\scriptsize,fill=white,inner sep=1pt,#1] at (axis cs:#2) {#3};}
+
+% ---- boucle à retour unitaire : \boucle{entrée}{C}{H}{sortie}
+\newcommand{\boucle}[4]{\begin{fig}\begin{tikzpicture}[node distance=8mm,scale=0.9,transform shape]
+ \node (e) {$#1$}; \node[som,right=of e] (s1) {}; \node[bloc,right=of s1] (C) {$#2$};
+ \node[bloc,right=14mm of C] (H) {$#3$}; \node[right=12mm of H] (s) {$#4$};
+ \draw[fl] (e)--(s1); \draw[fl] (s1)--node[above]{$\varepsilon(p)$}(C); \draw[fl] (C)--(H); \draw[fl] (H)--(s);
+ \coordinate (k) at ([xshift=6mm]H.east); \fill (k) circle (1.3pt); \draw[fl] (k)--++(0,-10mm)-|(s1);
+ \sgW{s1}{+}\sgS{s1}{-}
+\end{tikzpicture}\end{fig}}
+% ---- rappels
+\newcommand{\rappelOrdreTrois}{\begin{hypo}{Rappel : stabilité d'un système bouclé dont l'équation caractéristique est du 3\textsuperscript{e} ordre}
+$a_3p^3+a_2p^2+a_1p+a_0=0$ : le système est stable si et seulement si tous les coefficients sont non nuls et de même signe \textbf{et} $a_1a_2>a_0a_3$.
+\end{hypo}}
+\newcommand{\marges}[1]{\addplot[corr,densely dashed,thin] coordinates {#1};}

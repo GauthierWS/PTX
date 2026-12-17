@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khôlle 6 : régulation de température tout ou rien</title>
+__CSS__
+<style>
+  .crit { font-size:13px; display:grid; grid-template-columns: 1fr auto; gap:2px 10px; }
+  .crit .ok, .crit .ko { font-weight:600; text-align:right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Khôlle 6 : enceinte thermique régulée</h1>
+  <span>Tout ou rien à hystérésis, effet d'un retard de mesure, comparaison avec une régulation continue P ou PI</span>
+</header>
+<main>
+<div>
+  <div class="panel"><h2>Scénarios de la khôlle</h2><div class="presets" id="presets"></div></div>
+  <div class="panel">
+    <h2>Enceinte</h2>
+    <div class="tf">C<sub>th</sub> dθ/dt = P − (θ − θ<sub>a</sub>)/R<sub>th</sub><br>ΔΘ/P = <b>0,1 / (1 + 600p)</b> &nbsp;(°C/W)</div>
+    <label class="row"><span>θ<sub>c</sub> (°C)</span><input type="range" id="thc" min="30" max="110" step="1"><output id="o_thc"></output></label>
+    <label class="row"><span>Retard T<sub>r</sub> (s)</span><input type="range" id="Tr" min="0" max="60" step="1"><output id="o_Tr"></output></label>
+    <small class="note">θ<sub>a</sub> = 20 °C, P<sub>max</sub> = 1000 W, τ = R<sub>th</sub>C<sub>th</sub> = 600 s. T<sub>r</sub> : retard pur du capteur.</small>
+  </div>
+  <div class="panel">
+    <h2>Commande</h2>
+    <div class="seg" id="segMode"><button data-v="TOR">Tout ou rien</button><button data-v="P">P (gradateur)</button><button data-v="PI">PI (gradateur)</button></div>
+    <div id="pTOR"><label class="row"><span>Hystérésis ± (°C)</span><input type="range" id="h" min="0" max="5" step="0.1"><output id="o_h"></output></label></div>
+    <div id="pLin">
+      <label class="row"><span>K<sub>p</sub> (W/°C)</span><input type="range" id="Kp" min="5" max="500" step="5"><output id="o_Kp"></output></label>
+      <label class="row" id="rowTi"><span>T<sub>i</sub> (s)</span><input type="range" id="Ti" min="30" max="2000" step="10"><output id="o_Ti"></output></label>
+      <label class="chk" id="rowAW"><input type="checkbox" id="aw" checked> Anti-emballement de l'intégrateur</label>
+    </div>
+    <div class="tf" id="tfC"></div>
+  </div>
+  <div class="panel">
+    <h2>Affichage</h2>
+    <label class="row"><span>Durée (s)</span><input type="range" id="tmax" min="300" max="7200" step="100"><output id="o_tmax"></output></label>
+    <label class="row"><span>Zoom à partir de (s)</span><input type="range" id="z0" min="0" max="6000" step="100"><output id="o_z0"></output></label>
+    <button class="btn" id="btnRef">Figer la courbe actuelle</button> <button class="btn" id="btnClr">Effacer</button>
+  </div>
+</div>
+<div>
+  <div class="kpis" id="kpis"></div>
+  <div class="plots">
+    <div class="panel"><h2>Température θ(t)</h2><canvas id="cT" height="300"></canvas><div class="legend" id="legT"></div></div>
+    <div class="panel"><h2>Zoom sur le régime établi</h2><canvas id="cZ" height="300"></canvas></div>
+    <div class="panel"><h2>Puissance de chauffe P(t)</h2><canvas id="cP" height="300"></canvas></div>
+    <div class="panel"><h2>Cahier des charges</h2><div class="crit" id="crit"></div>
+      <h2 style="margin-top:12px">Ce qu'il faut retenir</h2><div class="explain" id="explain"></div></div>
+  </div>
+</div>
+</main>
+<script>
+"use strict";
+const DEG = 180/Math.PI;
+__LIB__
+const K = 0.1, TAU = 600, PMAX = 1000, TA = 20;
+const INIT = { mode:"TOR", thc:70, Tr:0, h:2, Kp:90, Ti:600, aw:true, tmax:3600, z0:2800 };
+const S = Object.assign({}, INIT);
+let REF = null;
+const PRESETS = [
+  ["Q2/Q3 : TOR ±2 °C, sans retard", { mode:"TOR", h:2, Tr:0 }],
+  ["Q4 : TOR ±2 °C, retard 10 s", { mode:"TOR", h:2, Tr:10 }],
+  ["Q5 : hystérésis ±0,5 °C", { mode:"TOR", h:0.5, Tr:0 }],
+  ["Q5 : sans hystérésis, retard 10 s", { mode:"TOR", h:0, Tr:10 }],
+  ["Q6 : P, K_p = 90 W/°C", { mode:"P", Kp:90, Tr:0, tmax:3000, z0:2000 }],
+  ["Q7 : PI, T_i = 600 s", { mode:"PI", Kp:90, Ti:600, Tr:0, tmax:3000, z0:2000 }],
+  ["Q7 : PI sans anti-emballement", { mode:"PI", Kp:90, Ti:600, aw:false, tmax:3000, z0:2000 }],
+  ["Q8 : PI, retard 10 s", { mode:"PI", Kp:90, Ti:600, Tr:10, tmax:3000, z0:2000 }],
+  ["PI trop nerveux, retard 30 s", { mode:"PI", Kp:400, Ti:200, Tr:30, tmax:2400, z0:1200 }],
+];
+function simulate(st) {
+  const dt = 0.5, n = Math.round(st.tmax/dt), nd = Math.round(st.Tr/dt);
+  let th = TA, on = true, I = 0; const hist = new Array(nd+1).fill(TA);
+  const T = [], TH = [], PW = []; let sw = 0, lastOn = true;
+  for (let i = 0; i <= n; i++) {
+    const meas = hist[0]; let P;
+    if (st.mode === "TOR") { if (meas > st.thc + st.h) on = false; if (meas < st.thc - st.h) on = true;
+      if (st.h === 0) on = meas < st.thc; P = on ? PMAX : 0; if (on !== lastOn) { sw++; lastOn = on; } }
+    else { const e = st.thc - meas; let u = st.Kp*e + (st.mode === "PI" ? st.Kp/st.Ti*I : 0);
+      const us = Math.min(Math.max(u, 0), PMAX);
+      if (st.mode === "PI" && (!st.aw || u === us || (u > PMAX && e < 0) || (u < 0 && e > 0))) I += e*dt;
+      P = us; }
+    if (i % 4 === 0) { T.push(i*dt); TH.push(th); PW.push(P); }
+    th += dt*(K*P - (th - TA))/TAU;
+    hist.shift(); hist.push(th);
+  }
+  return { T, TH, PW, sw };
+}
+function analyse(st, r) {
+  const n = r.T.length, res = {};
+  const iz = r.T.findIndex(t => t >= Math.max(st.tmax*0.5, st.tmax - 1200));
+  const tail = r.TH.slice(iz), tailP = r.PW.slice(iz);
+  res.min = Math.min(...tail); res.max = Math.max(...tail); res.mean = tail.reduce((a,b)=>a+b,0)/tail.length;
+  res.Pmean = tailP.reduce((a,b)=>a+b,0)/tailP.length;
+  const k68 = r.TH.findIndex(v => v >= st.thc - 2); res.tRise = k68 >= 0 ? r.T[k68] : null;
+  if (st.mode === "TOR") { const ons = []; for (let i = iz+1; i < n; i++) if (r.PW[i] > 0 && r.PW[i-1] === 0) ons.push(r.T[i]);
+    res.period = ons.length >= 2 ? (ons[ons.length-1] - ons[0])/(ons.length-1) : null;
+    res.swPerHour = res.period ? 2*3600/res.period : 0; }
+  res.err = st.thc - r.TH[n-1];
+  // marges (régulation continue) : H_BO = C(jω) K e^{-jωTr}/(1+jωτ)
+  if (st.mode !== "TOR") {
+    const H = w => { let m = st.Kp*K/Math.hypot(1, TAU*w), ph = -Math.atan(TAU*w) - w*st.Tr;
+      if (st.mode === "PI") { m *= Math.hypot(1, st.Ti*w)/(st.Ti*w); ph += Math.atan(st.Ti*w) - Math.PI/2; } return [m, ph]; };
+    let wc = null, w180 = null; const W = []; for (let i = 0; i <= 2000; i++) W.push(Math.pow(10, -5 + 6*i/2000));
+    for (let i = 1; i < W.length; i++) { if (wc === null && H(W[i-1])[0] > 1 && H(W[i])[0] <= 1) wc = W[i];
+      if (w180 === null && H(W[i-1])[1] > -Math.PI && H(W[i])[1] <= -Math.PI) w180 = W[i]; }
+    res.wc = wc; res.Mphi = wc ? 180 + H(wc)[1]*DEG : null; res.MG = w180 ? -20*Math.log10(H(w180)[0]) : Infinity;
+  }
+  return res;
+}
+const $ = id => document.getElementById(id);
+const fmt = (v, d=1) => v === null || v === undefined ? "—" : !isFinite(v) ? "∞" : (+v).toFixed(d).replace(".", ",");
+function sync() {
+  document.querySelectorAll("#segMode button").forEach(b => b.classList.toggle("on", b.dataset.v === S.mode));
+  $("pTOR").style.display = S.mode === "TOR" ? "" : "none"; $("pLin").style.display = S.mode === "TOR" ? "none" : "";
+  $("rowTi").style.display = S.mode === "PI" ? "" : "none"; $("rowAW").style.display = S.mode === "PI" ? "" : "none";
+  ["thc","Tr","h","Kp","Ti","tmax","z0"].forEach(k => $(k).value = S[k]); $("aw").checked = S.aw;
+  $("z0").max = S.tmax - 100;
+  $("o_thc").textContent = S.thc + " °C"; $("o_Tr").textContent = S.Tr + " s"; $("o_h").textContent = fmt(S.h,1) + " °C";
+  $("o_Kp").textContent = S.Kp; $("o_Ti").textContent = S.Ti + " s"; $("o_tmax").textContent = S.tmax + " s"; $("o_z0").textContent = S.z0 + " s";
+  $("tfC").innerHTML = S.mode === "TOR" ? `P = 1000 W si θ<sub>mes</sub> < ${fmt(S.thc-S.h,1)} °C ; P = 0 si θ<sub>mes</sub> > ${fmt(S.thc+S.h,1)} °C`
+    : S.mode === "P" ? `P = K<sub>p</sub>(θ<sub>c</sub> − θ<sub>mes</sub>), saturée entre 0 et 1000 W`
+    : `P = K<sub>p</sub>(1 + 1/(T<sub>i</sub>p))(θ<sub>c</sub> − θ<sub>mes</sub>), saturée entre 0 et 1000 W` + (Math.abs(S.Ti - TAU) < 1 ? "<br>T<sub>i</sub> = τ : le zéro du PI compense le pôle de l'enceinte" : "");
+}
+function render() {
+  sync();
+  const r = simulate(S), A = analyse(S, r);
+  const ser = []; if (REF) ser.push({ x:REF.T, y:REF.TH, color:"#9aa3ae", width:2 }); ser.push({ x:r.T, y:r.TH, color:"#00468c", width:2.2 });
+  const hl = [{ y:S.thc, color:"#1d2430", dash:[6,4] }];
+  if (S.mode === "TOR") hl.push({ y:S.thc+S.h, color:"#c9ced6", dash:[3,3] }, { y:S.thc-S.h, color:"#c9ced6", dash:[3,3] });
+  hl.push({ y:S.thc+3, color:"#f0b4ae", dash:[2,3] }, { y:S.thc-3, color:"#f0b4ae", dash:[2,3] });
+  plot($("cT"), { xmin:0, xmax:S.tmax, xstep:niceStep(S.tmax), ymin:10, ymax:Math.max(S.thc+20, 40), ystep:10, xlabel:"t (s)", ylabel:"θ (°C)", hlines:hl, series:ser,
+    vlines: A.tRise ? [{ x:A.tRise, color:"#b3261e", label:"θc − 2 °C atteint à " + fmt(A.tRise,0) + " s", ly:Math.max(S.thc+20,40) - 2 }] : [] });
+  const z0 = Math.min(S.z0, S.tmax - 100), zs = ser.map(s => { const i0 = s.x.findIndex(t => t >= z0); return { ...s, x:s.x.slice(i0), y:s.y.slice(i0) }; });
+  const ylo = Math.min(S.thc - 4, A.min - 0.5), yhi = Math.max(S.thc + 4, A.max + 0.5);
+  plot($("cZ"), { xmin:z0, xmax:S.tmax, xstep:niceStep(S.tmax - z0), ymin:Math.floor(ylo), ymax:Math.ceil(yhi), ystep:1, xlabel:"t (s)", ylabel:"θ (°C)", hlines:hl, series:zs });
+  const ps = []; if (REF) ps.push({ x:REF.T, y:REF.PW, color:"#9aa3ae", width:1.5 }); ps.push({ x:r.T, y:r.PW, color:"#c76a00", width:1.8 });
+  plot($("cP"), { xmin:0, xmax:S.tmax, xstep:niceStep(S.tmax), ymin:-50, ymax:1100, ystep:200, xlabel:"t (s)", ylabel:"P (W)", hlines:[{ y:A.Pmean, color:"#1b7a3c", dash:[5,4] }], series:ps,
+    texts:[{ x:S.tmax*0.02, y:A.Pmean + 40, s:"puissance moyenne en régime établi ≈ " + fmt(A.Pmean,0) + " W", color:"#1b7a3c" }] });
+  $("legT").innerHTML = `<span><i style="border-color:#00468c"></i>température</span><span><i class="d" style="border-color:#1d2430"></i>consigne</span><span><i class="d" style="border-color:#f0b4ae"></i>±3 °C (cahier des charges)</span>` + (REF ? `<span><i style="border-color:#9aa3ae"></i>figé</span>` : "");
+  const Kp = [];
+  Kp.push(["Montée jusqu'à θc − 2 °C", fmt(A.tRise,0) + " s", "théorique (TOR) : 600 ln(100/" + fmt(100 - (S.thc - 2 - TA),0) + ")"]);
+  Kp.push(["Régime établi : min / max", fmt(A.min,1) + " / " + fmt(A.max,1) + " °C", "moyenne " + fmt(A.mean,2) + " °C"]);
+  if (S.mode === "TOR") { Kp.push(["Période d'oscillation", fmt(A.period,0) + " s", "théorique sans retard : " + fmt(2*TAU*S.h*2/ (S.thc - TA) ,0) + " s (petites oscillations)"]);
+    Kp.push(["Commutations par heure", fmt(A.swPerHour,0), "usure du relais"]); }
+  else { Kp.push(["Écart final", fmt(A.err,2) + " °C", S.mode === "P" ? "théorique : (θc − θa)/(1 + 0,1·K<sub>p</sub>) = " + fmt((S.thc-TA)/(1+K*S.Kp),2) + " °C" : "théorique : 0 (intégrateur)"]);
+    Kp.push(["Marge de phase", fmt(A.Mphi,1) + "°", "ω<sub>c0dB</sub> = " + fmt(A.wc,4) + " rad/s"]); Kp.push(["Marge de gain", isFinite(A.MG) ? fmt(A.MG,1) + " dB" : "∞", S.Tr === 0 ? "sans retard, la phase n'atteint pas −180°" : ""]); }
+  Kp.push(["Puissance moyenne", fmt(A.Pmean,0) + " W", "bilan : (θc − θa)/R<sub>th</sub> = " + fmt((S.thc-TA)/K,0) + " W"]);
+  $("kpis").innerHTML = Kp.map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+  const crit = [["Écart en régime établi ≤ ±3 °C", Math.max(A.max - S.thc, S.thc - A.min) <= 3],
+                ["Mise en température (θc − 2 °C) ≤ 10 min", A.tRise !== null && A.tRise <= 600]];
+  $("crit").innerHTML = crit.map(c => `<span>${c[0]}</span><span class="${c[1] ? "ok" : "ko"}">${c[1] ? "✔ respecté" : "✘ non respecté"}</span>`).join("")
+    + `<span>Commutations du relais</span><span>${S.mode === "TOR" ? fmt(A.swPerHour,0) + " par heure" : "aucune (gradateur)"}</span>`;
+  const ex = [];
+  if (S.mode === "TOR") {
+    const v = (K*PMAX - (S.thc - TA))/TAU, vd = (S.thc - TA)/TAU;
+    ex.push(`<span class="tag">Pentes</span>Autour de ${S.thc} °C : montée à ${fmt(v,3)} °C/s, descente à ${fmt(vd,3)} °C/s. ` + (Math.abs(v - vd) < 1e-3 ? "Elles sont égales : rapport cyclique 50 %." : "Elles diffèrent : le rapport cyclique n'est plus 50 %."));
+    if (S.Tr > 0) ex.push(`<span class="tag">Retard</span>Pendant T<sub>r</sub> = ${S.Tr} s, la commande réagit trop tard : environ ${fmt(v*S.Tr,2)} °C de dépassement en plus de chaque côté, et chaque demi-période s'allonge de 2T<sub>r</sub>.`);
+    ex.push(`<span class="tag">Hystérésis</span>Plus elle est étroite, plus l'oscillation est faible, mais plus le relais commute souvent. Une commande tout ou rien oscille toujours.`);
+  } else {
+    ex.push(`<span class="tag">Saturation</span>Au démarrage, K<sub>p</sub>(θ<sub>c</sub> − θ) dépasse 1000 W : la montée est identique à celle du tout ou rien tant que la puissance sature.`);
+    if (S.mode === "P") ex.push(`<span class="tag">Précision</span>Le procédé est de classe 0 : il reste un écart (θc − θa)/(1 + K<sub>p</sub>·0,1). Augmenter K<sub>p</sub> le réduit, mais avec un retard la marge diminue.`);
+    else ex.push(`<span class="tag">PI</span>L'intégrateur annule l'écart. ` + (S.aw ? "L'anti-emballement fige l'intégrale pendant la saturation : pas de dépassement. Mais elle repart de zéro à la désaturation : la fin de la montée est lente, gouvernée par le mode τ = 600 s que le zéro du PI « compense » (il reste excité par les conditions initiales)." : "Sans anti-emballement, l'intégrale grossit pendant la saturation : gros dépassement."));
+  }
+  $("explain").innerHTML = ex.map(s => `<p>${s}</p>`).join("");
+}
+function niceStep(span) { const raw = span/6, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10)*p; }
+document.querySelectorAll("#segMode button").forEach(b => b.onclick = () => { S.mode = b.dataset.v; render(); });
+["thc","Tr","h","Kp","Ti","tmax","z0"].forEach(k => $(k).oninput = e => { S[k] = +e.target.value; render(); });
+$("aw").onchange = e => { S.aw = e.target.checked; render(); };
+$("btnRef").onclick = () => { REF = simulate(S); render(); }; $("btnClr").onclick = () => { REF = null; render(); };
+PRESETS.forEach(([l, st]) => { const b = document.createElement("button"); b.textContent = l; b.onclick = () => { Object.assign(S, INIT, st); REF = null; render(); }; $("presets").appendChild(b); });
+window.addEventListener("resize", render);
+render();
+</script>
+</body>
+</html>

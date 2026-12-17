@@ -1,0 +1,316 @@
+% Corps commun aux deux versions (sujet / corrigé) -- TD Gamme stabilité par les marges
+\input{SLCI_preambule.tex}
+\input{gamme_style.tex}
+
+\begin{document}
+\thispagestyle{plain}
+\entete{TD -- Gamme : stabilité par les marges}{Douze diagrammes de Bode et de Black à lire vite et bien\ifcorrige\\[3pt]{\color{red!70!black}Éléments de correction}\fi}
+
+\begin{objectifs}
+\textbf{Objectifs.} Lire sans hésiter la pulsation de coupure à 0 dB $\omega_{c0}$, la marge de phase $M_\varphi$, la pulsation
+$\omega_{-180°}$ et la marge de gain $M_G$ sur un diagramme de Bode ou de Black ; conclure sur la stabilité ; identifier la
+fonction de transfert en boucle ouverte $H_{BO}(p)$ ; estimer la rapidité de la boucle fermée ; régler un gain ; utiliser les
+conditions sur les coefficients du dénominateur de $H_{BF}(p)$.\\[2pt]
+\textbf{Notions :} critère du revers, marges, correcteurs P, PI et PD, classe et ordre, retard pur, bande passante, conditions
+de stabilité sur les coefficients (ordres 1, 2 et 3).\qquad\textbf{Durée conseillée :} 2 h.
+\end{objectifs}
+
+\begin{rappel}
+Tous les systèmes sont à \textbf{retour unitaire} : $H_{BF}(p)=\dfrac{H_{BO}(p)}{1+H_{BO}(p)}$, et $H_{BO}$ n'a pas de pôle à
+partie réelle positive (sauf en partie~E).
+\begin{itemize}\tightlist
+\item \textbf{Critère du revers.} Le système bouclé est stable si, à la pulsation $\omega_{c0}$ où $G_{dB}=0$, la phase de
+$H_{BO}$ est supérieure à $-180$°. De façon équivalente : à la pulsation $\omega_{-180°}$ où la phase vaut $-180$°, le gain est
+négatif.
+\item \textbf{Marges.} $M_\varphi=180°+\varphi(\omega_{c0})$ et $M_G=-G_{dB}(\omega_{-180°})$. Le système est stable si les deux
+marges sont positives. Valeurs usuelles du cahier des charges : $M_\varphi\geqslant45°$ et $M_G\geqslant6$ à 10 dB. Si la phase
+n'atteint jamais $-180$°, $M_G$ est infinie.
+\item \textbf{Black.} Les marges se lisent de la même façon : $M_\varphi$ horizontalement sur la droite 0 dB, $M_G$
+verticalement sur la droite $-180$°. Le lieu doit laisser le point critique $(-180°,0\text{ dB})$ \textbf{à sa droite} quand
+$\omega$ croît.
+\item \textbf{Rapidité (bonus).} La bande passante de la BF est de l'ordre de $\omega_{c0}$. Pour $M_\varphi\approx60°$ (ou une
+FTBO du premier ordre) : $t_{5\%}\approx\dfrac{3}{\omega_{c0}}$. Pour une FTBO voisine de $\dfrac{K}{p(1+\tau p)}$ :
+$t_{5\%}\approx\dfrac{6}{\omega_{c0}\tan M_\varphi}$ et $\xi_{BF}\approx\dfrac{M_\varphi}{100}$ ($M_\varphi$ en degrés).
+\end{itemize}
+\end{rappel}
+
+\begin{rappel}[Mode d'emploi de la gamme]
+Pour \textbf{chaque} diagramme G1 à G12, remplir une ligne du \textbf{document réponse} (dernière page) : classe, ordre,
+$\omega_{c0}$, $M_\varphi$, $\omega_{-180°}$, $M_G$, conclusion ; et, pour les lignes non grisées, l'estimation de $t_{5\%}$.
+Tracer les marges au crayon sur la figure : une flèche verticale par marge. Les questions propres à chaque diagramme
+viennent en plus. Viser 5 minutes par diagramme au niveau 1, 8 minutes ensuite.
+\end{rappel}
+
+% =====================================================================
+\section*{Partie A -- Niveau 1 : lecture directe et identification}
+% =====================================================================
+
+\diag{G1}{Correcteur P et système du premier ordre}{identifier $H_{BO}$}
+\begin{center}\input{figs/g1_bode.tex}\end{center}
+\question{Identifier $H_{BO}(p)=\dfrac{K}{1+\tau p}$ : donner $K$ et $\tau$. Remplir la ligne G1.}
+\question{Expliquer pourquoi la marge de gain est infinie, quelle que soit la valeur de $K>0$.}
+\corr{Plateau à 20 dB : $K=10$. Cassure (gain $-3$ dB, phase $-45$°) à 10 rad/s : $\tau=0{,}1$ s.
+$\omega_{c0}=\dfrac{\sqrt{K^2-1}}{\tau}\approx99{,}5$ rad/s ; $\varphi(\omega_{c0})=-\arctan(9{,}95)\approx-84$°, donc
+$M_\varphi\approx96$°.\\
+La phase d'un premier ordre reste comprise entre 0 et $-90$° : elle n'atteint jamais $-180$°, donc $M_G=+\infty$. On le
+retrouve sur la BF : $H_{BF}=\dfrac{K}{1+K+\tau p}$ a un dénominateur du premier ordre à coefficients positifs, stable pour
+tout $K>0$.\\
+Bonus : $t_{5\%}\approx3/\omega_{c0}=0{,}030$ s ; valeur exacte $\dfrac{3\tau}{1+K}=0{,}027$ s. Gain statique en BF :
+$10/11\approx0{,}91$ (erreur statique de 9~\%).}
+
+\diag{G2}{Correcteur P et système de classe 1}{identifier $H_{BO}$}
+\begin{center}\input{figs/g2_bode.tex}\end{center}
+\question{Identifier $H_{BO}(p)=\dfrac{K}{p\,(1+\tau p)}$. Remplir la ligne G2.}
+\question{La phase tend vers $-180$° en haute fréquence. La marge de gain est-elle nulle ? infinie ?}
+\corr{L'asymptote basse fréquence ($-20$ dB/déc) passe par 20 dB en $\omega=1$ rad/s : $K=10$ s$^{-1}$. Cassure vers
+$-40$ dB/déc à 10 rad/s (phase $-135$°) : $\tau=0{,}1$ s.\\
+$\omega_{c0}\approx7{,}9$ rad/s (l'intersection des asymptotes donne $\sqrt{K/\tau}=10$ rad/s : il faut lire la courbe réelle,
+qui est 3 dB sous l'asymptote à la cassure). $M_\varphi=90°-\arctan(0{,}79)\approx52$°.\\
+La phase n'atteint $-180$° qu'à l'infini, où le gain tend vers $-\infty$ dB : $M_G=+\infty$. Un système de classe 1 et
+d'ordre 2 corrigé par un P est stable pour tout $K>0$.\\
+Bonus : $\xi_{BF}\approx0{,}52$, soit $D_1\approx15$~\% (simulé : 16~\%) ; $t_{5\%}\approx\dfrac{6}{7{,}9\times\tan52°}\approx0{,}60$ s
+(simulé : 0,53 s).}
+
+\diag{G3}{Correcteur P ($K_p=4$) et système d'ordre 3 de classe 0}{identifier $H_{BO}$}
+\begin{center}\input{figs/g3_bode.tex}\end{center}
+\question{Identifier $H_{BO}(p)=\dfrac{K}{(1+\tau_1p)(1+\tau_2p)(1+\tau_3p)}$ à l'aide des asymptotes. Remplir la ligne G3.}
+\question{Le système est-il stable ? Le réglage respecte-t-il $M_\varphi\geqslant45°$ et $M_G\geqslant10$ dB ?}
+\corr{Plateau à 26 dB : $K=20$. Cassures à 1, 10 et 50 rad/s (pentes $-20$, $-40$ puis $-60$ dB/déc) : $\tau_1=1$ s,
+$\tau_2=0{,}1$ s, $\tau_3=0{,}02$ s.\\
+$\omega_{c0}\approx12$ rad/s, $M_\varphi\approx30$° ; $\omega_{-180°}\approx24$ rad/s, $M_G\approx10{,}5$ dB.\\
+Les deux marges sont positives : \textbf{stable}. $M_G$ convient mais $M_\varphi=30°<45°$ : la réponse est trop oscillante
+(simulé : $D_1\approx44$~\%). Le réglage du gain est repris en partie D.}
+
+\diag{G4}{Correcteur P et système d'ordre 3 de classe 1}{identifier $H_{BO}$}
+\begin{center}\input{figs/g4_bode.tex}\end{center}
+\question{Identifier $H_{BO}(p)=\dfrac{K}{p(1+\tau_1p)(1+\tau_2p)}$. Remplir la ligne G4.}
+\corr{Asymptote BF à $-20$ dB/déc passant par 12 dB en $\omega=1$ : $K=4$ s$^{-1}$. Cassures à 2 et 20 rad/s :
+$\tau_1=0{,}5$ s, $\tau_2=0{,}05$ s.\\
+$\omega_{c0}\approx2{,}5$ rad/s, $M_\varphi\approx32$° ; $\omega_{-180°}\approx6{,}3$ rad/s (exactement $1/\sqrt{\tau_1\tau_2}$),
+$M_G\approx14{,}8$ dB. Stable, mais marge de phase insuffisante (partie D).}
+
+% =====================================================================
+\needspace{14cm}\section*{Partie B -- Niveau 2 : lecture fine, Black et correcteur PI}
+% =====================================================================
+
+\diag{G5}{Correcteur P et système du deuxième ordre résonant de classe 0}{Bode \emph{et} Black}
+\begin{center}\input{figs/g5_bode.tex}\end{center}
+\begin{center}\input{figs/g5_black.tex}\end{center}
+{\small Sur les diagrammes de Black, les points repèrent quelques pulsations (en rad/s) ; les courbes en tirets gris sont les
+contours où le module de la \textbf{boucle fermée} vaut 1 ; 2,3 ; 6 et 12 dB.}
+\question{Identifier $H_{BO}(p)=\dfrac{K}{1+\frac{2\xi}{\omega_0}p+\frac{p^2}{\omega_0^2}}$ : lire $K$, $\omega_0$, puis
+estimer $\xi$ à partir de la résonance. Remplir la ligne G5.}
+\question{Relire les marges sur le diagramme de Black et vérifier qu'elles sont identiques. Le système est-il stable ?
+Est-il acceptable ?}
+\question{(Bonus) À l'aide des contours, estimer la résonance de la boucle fermée.}
+\corr{Plateau à 14 dB : $K=5$. Phase $-90$° à 10 rad/s : $\omega_0=10$ rad/s. Pic à 22 dB environ, soit 8 dB au-dessus du
+plateau : $Q_{dB}=-20\log\big(2\xi\sqrt{1-\xi^2}\big)\approx8$ dB donne $\xi\approx0{,}2$ (ou $|H(j\omega_0)|=K/(2\xi)$ : 22 dB
+$\Rightarrow 2\xi\approx0{,}4$).\\
+$\omega_{c0}\approx24$ rad/s, $M_\varphi\approx11$° ; la phase tend vers $-180$° sans l'atteindre : $M_G=+\infty$. Sur Black,
+le lieu coupe 0 dB à $-169$° : même marge de phase.\\
+Stable (dénominateur de $H_{BF}$ du 2\textsuperscript{e} ordre à coefficients positifs), mais \textbf{inacceptable} :
+$M_\varphi=11°$ donne une BF très peu amortie ($\xi_{BF}=\xi/\sqrt{1+K}\approx0{,}08$, $D_1\approx78$~\%).\\
+Bonus : le lieu est tangent à un contour d'environ 14 dB (il passe à l'intérieur du contour 12 dB) : résonance de la BF
+$\approx14$ dB vers 24 rad/s. La bande passante de la BF est d'environ 36 rad/s, de l'ordre de $\omega_{c0}$.}
+
+\diag{G6}{Correcteur PI $C(p)=\dfrac{1+0{,}2p}{0{,}2p}$ et système $\dfrac{2}{1+0{,}5p}$}{$H_{BO}$ donnée}
+\begin{center}\input{figs/g6_bode.tex}\end{center}
+\question{Écrire $H_{BO}(p)$. Donner sa classe et son ordre. Repérer sur le diagramme l'effet du zéro du correcteur.
+Remplir la ligne G6.}
+\question{Un PI associé à un premier ordre peut-il rendre le système instable ? Justifier avec la phase.}
+\corr{$H_{BO}(p)=\dfrac{10\,(1+0{,}2p)}{p\,(1+0{,}5p)}$ : classe 1, ordre 2. Pente $-20$, puis $-40$ dB/déc après 2 rad/s,
+puis à nouveau $-20$ dB/déc après le zéro à 5 rad/s ; la phase remonte vers $-90$°.\\
+$\omega_{c0}\approx5{,}2$ rad/s, $M_\varphi\approx67$°, $M_G=+\infty$.\\
+La phase vaut $-90°-\arctan(0{,}5\omega)+\arctan(0{,}2\omega)$ : elle reste entre $-90$° et $-180$° (minimum $-115$° à
+3,2 rad/s). Le système bouclé est stable pour tout gain. Le PI apporte la classe 1 (erreur statique nulle) sans risque
+pour la stabilité.\\
+Bonus : $t_{5\%}\approx3/5{,}2=0{,}58$ s mais 0,98 s en simulation, avec $D_1\approx11$~\% malgré $M_\varphi=67$° : le zéro
+du PI ajoute du dépassement, et les règles d'estimation, établies pour $\frac{K}{p(1+\tau p)}$, ne s'appliquent plus bien.}
+
+\diag{G7}{PI bien placé : $C(p)=2\,\dfrac{1+p}{p}$ et le système de G3 $\dfrac{5}{(1+p)(1+0{,}1p)(1+0{,}02p)}$}{Bode \emph{et} Black}
+\begin{center}\input{figs/g7_bode.tex}\end{center}
+\begin{center}\input{figs/g7_black.tex}\end{center}
+\question{Simplifier $H_{BO}(p)$. Quel est le rôle du choix $T_i=1$ s ? Remplir la ligne G7.}
+\question{Comparer à G3 : précision, marges.}
+\question{(Bonus) Vérifier sur le diagramme de Black la règle « $M_\varphi\approx45°$ $\Leftrightarrow$ lieu tangent au
+contour 2,3 dB ».}
+\corr{$H_{BO}=\dfrac{10\,(1+p)}{p\,(1+p)(1+0{,}1p)(1+0{,}02p)}=\dfrac{10}{p\,(1+0{,}1p)(1+0{,}02p)}$ : le zéro du PI
+\textbf{compense} le pôle dominant (le plus lent) du système.\\
+$\omega_{c0}\approx7{,}8$ rad/s, $M_\varphi\approx43$° ; $\omega_{-180°}\approx22$ rad/s, $M_G\approx15{,}6$ dB. Stable.\\
+Par rapport à G3 : classe 1, donc erreur statique nulle (au lieu de 4,8~\%), et de meilleures marges. Bonus :
+$t_{5\%}\approx\dfrac{6}{7{,}8\tan43°}\approx0{,}82$ s (simulé : 0,80 s).\\
+Black : le lieu est tangent à un contour d'environ 2,7 dB, juste à l'extérieur du contour 2,3 dB : cohérent avec
+$M_\varphi=43°$, un peu moins que 45°.}
+
+\diag{G8}{PI mal placé : $C(p)=2\,\dfrac{1+0{,}1p}{0{,}1p}$ et le même système}{$H_{BO}$ donnée}
+\begin{center}\input{figs/g8_bode.tex}\end{center}
+\question{Seul $T_i$ a changé par rapport à G7. Remplir la ligne G8 et conclure.}
+\question{Expliquer, à l'aide de l'allure de la phase, pourquoi un $T_i$ trop petit est dangereux. Quelle règle de réglage
+proposer ?}
+\corr{$H_{BO}=\dfrac{100}{p\,(1+p)(1+0{,}02p)}$ (le zéro compense cette fois le pôle à 10 rad/s).
+$\omega_{c0}\approx9{,}9$ rad/s, $M_\varphi\approx-5$° ; $\omega_{-180°}\approx7{,}1$ rad/s, $M_G\approx-5{,}8$ dB :
+\textbf{instable}.\\
+Avec $T_i=0{,}1$ s, le PI se comporte comme un intégrateur ($-90$°) jusqu'à $1/T_i=10$ rad/s, c'est-à-dire autour de
+$\omega_{c0}$ ; de plus son gain $K_p/T_i$ en basse fréquence est 10 fois plus grand. Règle : placer le zéro du PI bien avant
+la coupure, $1/T_i\leqslant\omega_{c0}/10$ environ, ou compenser le pôle dominant comme en G7.}
+
+% =====================================================================
+\needspace{14cm}\section*{Partie C -- Niveau 3 : cas pièges}
+% =====================================================================
+
+\diag{G9}{Correcteur PD et système de classe 2}{identifier $H_{BO}$ ; Bode \emph{et} Black}
+\begin{center}\input{figs/g9_bode.tex}\end{center}
+\begin{center}\input{figs/g9_black.tex}\end{center}
+\question{Identifier $H_{BO}(p)=\dfrac{K\,(1+T_dp)}{p^2\,(1+\tau p)}$. Remplir la ligne G9.}
+\question{Que deviendrait la phase sans l'action dérivée ($T_d=0$) ? Conclure sur l'intérêt du PD pour un système de classe 2.}
+\corr{Asymptote BF à $-40$ dB/déc passant par 20 dB en $\omega=1$ : $K=10$ s$^{-2}$. Cassure vers $-20$ dB/déc à 2 rad/s
+(zéro) : $T_d=0{,}5$ s ; retour à $-40$ dB/déc à 50 rad/s : $\tau=0{,}02$ s.\\
+$\omega_{c0}\approx5{,}3$ rad/s, $M_\varphi\approx63$°. La phase part de $-180$°, remonte (maximum $-113$° à 10 rad/s) puis
+redescend vers $-180$° : elle ne \textbf{croise} jamais $-180$° ; $M_G=+\infty$. Stable.\\
+Sans PD : $\varphi=-180°-\arctan(\tau\omega)<-180$° à toute pulsation : instable quel que soit $K$. Le PD est
+indispensable : il remonte la phase autour de $\omega_{c0}$. Le réglage consiste à placer $1/T_d$ avant $\omega_{c0}$.}
+
+\diag{G10}{Diagramme de Black seul}{lire sur Black}
+\begin{center}\input{figs/g10_black.tex}\end{center}
+\question{Lire $\omega_{c0}$, $M_\varphi$, $\omega_{-180°}$ et $M_G$ (interpoler entre les points repérés). Remplir la ligne G10
+et conclure.}
+\question{Ce diagramme est celui de $H_{BO}(p)=\dfrac{K}{p(1+0{,}1p)(1+0{,}05p)}$ avec $K=50$. De quel facteur faut-il diviser
+$K$ pour rendre le système stable ? pour obtenir $M_G=6$ dB ?}
+\corr{Le lieu coupe 0 dB vers $-193$°, entre les points 10 et 20 rad/s ($\omega_{c0}\approx18$ rad/s) : $M_\varphi\approx-13$°.
+Il coupe $-180$° à $+4{,}4$ dB ($\omega_{-180°}\approx14$ rad/s) : $M_G\approx-4{,}4$ dB. Le point critique est à
+\textbf{gauche} du lieu : \textbf{instable}.\\
+Une division de $K$ par $\alpha$ translate le lieu de $-20\log\alpha$ vers le bas, sans changer la phase. Stabilité :
+$20\log\alpha>4{,}4$ dB, soit $\alpha>1{,}67$ et $K<30$. $M_G=6$ dB : $20\log\alpha=10{,}4$ dB, $\alpha\approx3{,}3$, $K\approx15$.
+On retrouve $K<30$ par le calcul en partie E (exercice E4).}
+
+\diag{G11}{Système du premier ordre avec retard pur : $H_{BO}(p)=\dfrac{5\,e^{-0{,}1p}}{1+0{,}5p}$}{$H_{BO}$ donnée}
+\begin{center}\input{figs/g11_bode.tex}\end{center}
+\question{Remplir la ligne G11. Comparer avec le même système sans retard.}
+\question{Quel retard maximal le système bouclé peut-il tolérer ?}
+\corr{Le retard ne change pas le gain mais retire $T\omega$ radians à la phase, sans limite : la phase finit toujours par
+croiser $-180$°. $\omega_{c0}\approx9{,}8$ rad/s, $M_\varphi\approx45$° ; $\omega_{-180°}\approx16{,}9$ rad/s,
+$M_G\approx4{,}6$ dB : stable, mais $M_G$ trop faible.\\
+Sans retard : $M_\varphi=180°-\arctan(4{,}9)\approx102$° et $M_G=+\infty$. Le retard coûte
+$0{,}1\times9{,}8=0{,}98$ rad, soit 56°, à $\omega_{c0}$.\\
+Retard maximal : $T_{max}\,\omega_{c0}=102°=1{,}77$ rad, soit $T_{max}\approx0{,}18$ s.\\
+Bonus : $t_{5\%}\approx\dfrac{6}{9{,}8\tan45°}\approx0{,}6$ s (simulé : 0,79 s).}
+
+\diag{G12}{Correcteur PI $C(p)=\dfrac{1+0{,}02p}{0{,}02p}$ et système $\dfrac{0{,}2}{p(1+0{,}1p)}$}{$H_{BO}$ donnée}
+\begin{center}\input{figs/g12_bode.tex}\end{center}
+\question{Remplir la ligne G12. La phase ne croise jamais $-180$° : peut-on en conclure que $M_G$ est infinie et que le
+système est stable ?}
+\question{Quelle condition sur $T_i$ et $\tau$ faudrait-il respecter ? (À confirmer par le calcul en partie E, exercice E5.)}
+\corr{$H_{BO}=\dfrac{10\,(1+0{,}02p)}{p^2(1+0{,}1p)}$ : classe 2, ordre 3. $\omega_{c0}\approx3{,}1$ rad/s et
+$\varphi=-180°+\arctan(0{,}02\omega)-\arctan(0{,}1\omega)$ est \textbf{toujours inférieure} à $-180$° :
+$M_\varphi\approx-14$°, \textbf{instable}, et ce pour tout gain.\\
+\textbf{Piège} : l'absence de croisement de $-180$° ne signifie pas $M_G$ infinie ; ici la phase reste sous $-180$°.
+Il faut toujours conclure avec la phase à $\omega_{c0}$.\\
+Il faut que le zéro du PI agisse avant le pôle : $T_i>\tau$. Avec $T_i>\tau$, on retrouve l'allure de G9.}
+
+% =====================================================================
+\clearpage
+\section*{Partie D -- Régler un gain à partir du diagramme}
+% =====================================================================
+\begin{rappel}[Méthode]
+Multiplier $K$ par $\alpha$ translate la courbe de gain de $20\log\alpha$ dB, sans changer la phase (Bode), ou translate le
+lieu verticalement (Black). Pour imposer $M_\varphi$ : chercher la pulsation où $\varphi=-180°+M_\varphi$, lire le gain
+$G_{dB}$ à cette pulsation et choisir $20\log\alpha=-G_{dB}$.
+\end{rappel}
+\question{G4 ($K=4$). Déterminer le gain $K_{max}$ au-delà duquel le système est instable, puis le gain $K$ qui donne
+$M_G=10$ dB.}
+\corr{$M_G=14{,}8$ dB, donc $K_{max}=4\times10^{14{,}8/20}\approx22$. Pour $M_G=10$ dB, on peut monter de 4,8 dB :
+$K\approx4\times10^{4{,}8/20}\approx7$.}
+\question{G4. Déterminer le gain $K$ qui donne $M_\varphi=45$°. Quelle est alors la marge de gain ? Le temps de réponse
+change-t-il beaucoup ?}
+\corr{$\varphi=-135$° vers 1,7 rad/s, où $G_{dB}\approx5{,}1$ dB. Il faut baisser le gain de 5,1 dB :
+$K=4\times10^{-5{,}1/20}\approx2{,}2$. La phase est inchangée, donc $\omega_{-180°}$ aussi ; $M_G=14{,}8+5{,}1\approx20$ dB.
+$\omega_{c0}$ passe de 2,5 à 1,7 rad/s, mais le dépassement baisse (38~\% $\to$ 23~\%) : $t_{5\%}$ ne varie presque pas
+(3,7 s $\to$ 3,6 s en simulation).}
+\question{G3 ($K=20$). Déterminer le gain qui donne $M_\varphi=45$°. Calculer l'erreur statique avant et après réglage.
+Conclure sur le dilemme stabilité-précision et sur l'intérêt du correcteur de G7.}
+\corr{$\varphi=-135$° vers 8,8 rad/s, où $G_{dB}\approx4{,}4$ dB : $K=20\times10^{-4{,}4/20}\approx12$.
+Erreur statique $\dfrac1{1+K}$ : 4,8~\% avec $K=20$, 7,7~\% avec $K=12$. Avec un correcteur P, améliorer la stabilité
+dégrade la précision. Le PI de G7 donne une erreur statique nulle avec $M_\varphi\approx43$°.}
+
+% =====================================================================
+\section*{Partie E -- Stabilité sans diagramme : conditions sur les coefficients}
+% =====================================================================
+\begin{rappel}[Conditions sur le dénominateur de $H_{BF}(p)$ (critère de Routh hors programme)]
+\begin{itemize}\tightlist
+\item \textbf{Ordre 1} : $a_1p+a_0$ est stable si $a_1$ et $a_0$ sont de même signe.
+\item \textbf{Ordre 2} : $a_2p^2+a_1p+a_0$ est stable si les trois coefficients sont de même signe (et non nuls).
+\item \textbf{Ordre 3} : $a_3p^3+a_2p^2+a_1p+a_0$ est stable si tous les coefficients sont de même signe \textbf{et}
+$a_2a_1>a_3a_0$.
+\end{itemize}
+Avec un retour unitaire et $H_{BO}=\dfrac{N(p)}{D(p)}$, le dénominateur de $H_{BF}$ est $D(p)+N(p)$.
+\end{rappel}
+Pour chaque $H_{BO}$, calculer le dénominateur de $H_{BF}$ et donner la condition de stabilité ($K$, $\tau$, $T_i$, $T_d>0$).
+
+\question{\textbf{E1.} $H_{BO}=\dfrac{K}{1+\tau p}$ \quad et \quad \textbf{E2.} $H_{BO}=\dfrac{K}{p\,(1+\tau p)}$.
+Retrouver les marges de gain infinies de G1 et G2.}
+\corr{E1 : $\tau p+1+K$ : stable pour $K>-1$, donc pour tout $K>0$. E2 : $\tau p^2+p+K$ : stable pour tout $K>0$.
+Aucun gain ne déstabilise ces systèmes : c'est le sens de $M_G=+\infty$.}
+\question{\textbf{E3.} $H_{BO}=\dfrac{K}{p^2}$, puis $H_{BO}=\dfrac{K\,(1+T_dp)}{p^2}$. Lien avec G9 ?}
+\corr{$p^2+K$ : coefficient de $p$ nul, pôles $\pm j\sqrt K$ imaginaires purs : oscillations entretenues, pas de
+stabilité asymptotique ($M_\varphi=0$). Avec le PD : $p^2+KT_dp+K$, stable si $K>0$ et $T_d>0$. C'est l'action dérivée
+qui crée le terme en $p$, c'est-à-dire l'amortissement.}
+\question{\textbf{E4.} $H_{BO}=\dfrac{K}{p\,(1+\tau_1p)(1+\tau_2p)}$. Montrer que la condition de stabilité est
+$K<\dfrac1{\tau_1}+\dfrac1{\tau_2}$. Application numérique pour G4 et G10 ; comparer avec les lectures des diagrammes.}
+\corr{$\tau_1\tau_2p^3+(\tau_1+\tau_2)p^2+p+K$. Coefficients positifs si $K>0$ ; $a_2a_1>a_3a_0$ :
+$\tau_1+\tau_2>\tau_1\tau_2K$, soit $K<\dfrac1{\tau_1}+\dfrac1{\tau_2}$.\\
+G4 : $K<2+20=22$, comme en partie D ($K_{max}\approx22$). G10 : $K<10+20=30$, comme sur Black ($K=50$ instable,
+$50/1{,}67=30$).}
+\question{\textbf{E5.} $H_{BO}=\dfrac{K\,(1+T_ip)}{T_i\,p^2\,(1+\tau p)}$ (PI et système de classe 1). Lien avec G12 ?}
+\corr{$T_i\tau p^3+T_ip^2+KT_ip+K$ ; $a_2a_1>a_3a_0$ : $T_i\cdot KT_i>T_i\tau\cdot K$, soit $T_i>\tau$, \textbf{indépendamment
+de $K$}. G12 : $T_i=0{,}02$ s $<\tau=0{,}1$ s : instable pour tout gain, ce que montrait la phase toujours sous $-180$°.}
+\question{\textbf{E6.} $H_{BO}=\dfrac{K}{(1+\tau p)^3}$. Montrer que le système bouclé est stable si $K<8$. Vérifier avec la
+phase : à quelle pulsation vaut-elle $-180$° et que vaut alors le gain ?}
+\corr{$\tau^3p^3+3\tau^2p^2+3\tau p+1+K$ ; $9\tau^3>\tau^3(1+K)$ soit $K<8$. Phase $-3\arctan(\tau\omega)=-180$° pour
+$\tau\omega=\sqrt3$, où $|H_{BO}|=K/(1+3)^{3/2}=K/8$ : $M_G>0$ si $K<8$. Même résultat.}
+\question{\textbf{E7. Limite du critère du revers.} $H_{BO}=\dfrac{K}{\tau p-1}$ (système instable en boucle ouverte,
+comme un pendule inversé). Pour $K=0{,}5$, le gain de $H_{BO}$ reste sous 0 dB : que dirait une application aveugle du
+critère du revers ? Conclure avec le dénominateur de $H_{BF}$.}
+\corr{$|H_{BO}|=K/\sqrt{1+\tau^2\omega^2}<1$ : pas de $\omega_{c0}$, on serait tenté de conclure « stable ». Mais
+$H_{BF}$ a pour dénominateur $\tau p+K-1$ : stable seulement si $K>1$. Avec $K=0{,}5$, le système bouclé est instable.
+Le critère du revers suppose que $H_{BO}$ n'a pas de pôle à partie réelle positive : il ne s'applique pas ici.}
+
+% =====================================================================
+\clearpage
+\section*{Partie F -- Appariement Bode -- réponse indicielle}
+% =====================================================================
+Les quatre réponses indicielles ci-dessous sont celles des boucles fermées de G1, G2, G3 et G5, dans le désordre.
+\question{Associer chaque réponse à son diagramme en justifiant par trois indices : la valeur finale (classe et gain),
+le dépassement (marge de phase) et la rapidité ($\omega_{c0}$).}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[stepS,name=a,title={\small réponse (a)}]\addplot[courbe] table[x=t,y=y]{data/app_a.dat};\end{axis}
+\begin{axis}[stepS,name=b,at={(a.east)},anchor=west,xshift=1.4cm,title={\small réponse (b)}]\addplot[courbe] table[x=t,y=y]{data/app_b.dat};\end{axis}
+\begin{axis}[stepS,name=c,at={(a.south)},anchor=north,yshift=-2.1cm,title={\small réponse (c)}]\addplot[courbe] table[x=t,y=y]{data/app_c.dat};\end{axis}
+\begin{axis}[stepS,name=d,at={(c.east)},anchor=west,xshift=1.4cm,title={\small réponse (d)}]\addplot[courbe] table[x=t,y=y]{data/app_d.dat};\end{axis}
+\end{tikzpicture}
+\end{center}
+\corr{(a) $\leftrightarrow$ G3 : valeur finale $20/21\approx0{,}95$ (classe 0, $K=20$), fort dépassement ($M_\varphi=30$°).
+(b) $\leftrightarrow$ G1 : valeur finale $10/11\approx0{,}91$, aucun dépassement ($M_\varphi=96$°), quasi instantanée
+($\omega_{c0}\approx100$ rad/s, $t_{5\%}\approx0{,}03$ s).
+(c) $\leftrightarrow$ G5 : valeur finale $5/6\approx0{,}83$, oscillations très peu amorties ($M_\varphi=11$°).
+(d) $\leftrightarrow$ G2 : valeur finale 1 (classe 1), dépassement modéré d'environ 16~\% ($M_\varphi=52$°).}
+
+\question{Synthèse. Compléter : « plus $M_\varphi$ est faible, plus \dots ; plus $\omega_{c0}$ est grande, plus \dots ;
+la classe de $H_{BO}$ fixe \dots ».}
+\corr{Plus $M_\varphi$ est faible, plus la BF est oscillante (dépassement, résonance) ; plus $\omega_{c0}$ est grande, plus
+la BF est rapide ; la classe de $H_{BO}$ fixe la précision (erreur statique nulle dès la classe 1).}
+
+% =====================================================================
+\clearpage
+\section*{Document réponse}
+% =====================================================================
+\ifcorrige\else Nom : \dotfill\quad Prénom : \dotfill\par\medskip\fi
+{\small\renewcommand{\arraystretch}{2.05}\setlength{\tabcolsep}{3pt}
+\input{tab_reponses.tex}}
+
+\smallskip
+{\small\color{grisTexte}Valeurs lues sur les courbes réelles : une tolérance de l'ordre de 10~\% sur les pulsations, de 3 à 5°
+sur $M_\varphi$ et de 1 dB sur $M_G$ est normale. Tiret : estimation non demandée.\ifcorrige{} Les temps de
+réponse simulés montrent que les règles d'estimation donnent le bon ordre de grandeur.\fi}
+
+\end{document}

@@ -1,0 +1,21 @@
+% g7 -- généré par gen_gamme.py, ne pas éditer à la main
+\begin{tikzpicture}
+\begin{axis}[bodeG,xmode=log,xmin=0.1,xmax=1000.0,ymin=-80,ymax=40,ytick distance=20,name=g]
+  \addplot[courbe] table[x=w,y=g]{data/g7.dat};
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:7.793,-80)--(axis cs:7.793,0); \node[pt] at (axis cs:7.793,0){};
+  \node[corlab,anchor=south west] at (axis cs:7.793,0){$\omega_{c0}\approx7{,}8$};
+  \draw[corarr] (axis cs:22.36,0)--(axis cs:22.36,-15.563) node[corlab,midway,right]{$M_G\approx15{,}6$ dB};
+\fi
+\end{axis}
+\begin{axis}[bodeP,xmode=log,xmin=0.1,xmax=1000.0,ymin=-270,ymax=-90,at={(g.south west)},anchor=north west,yshift=-2mm]
+  \addplot[courbe] table[x=w,y=p]{data/g7.dat};
+  \draw[ref] (axis cs:0.1,-180)--(axis cs:1000.0,-180);
+\ifcorrige
+  \draw[cor,densely dotted] (axis cs:7.793,-90)--(axis cs:7.793,-136.79);
+  \draw[corarr] (axis cs:7.793,-180)--(axis cs:7.793,-136.79) node[corlab,midway,right]{$M_\varphi\approx43$°};
+  \draw[cor,densely dotted] (axis cs:22.36,-180)--(axis cs:22.36,-90); \node[pt] at (axis cs:22.36,-180){};
+  \node[corlab,anchor=north west] at (axis cs:22.36,-180){$\omega_{-180°}\approx22$};
+\fi
+\end{axis}
+\end{tikzpicture}

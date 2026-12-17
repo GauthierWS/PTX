@@ -1,0 +1,60 @@
+% Styles du TD « Gamme stabilité » (en complément de SLCI_preambule.tex)
+\usepackage{pifont,colortbl,multicol,needspace}
+\usepackage{pgfplots}\pgfplotsset{compat=1.17}
+\geometry{left=1.8cm,right=1.8cm,top=2cm,bottom=2cm,footskip=0.8cm,headsep=0.5cm}
+\fancyhead[R]{\small\color{grisTexte}TD -- Gamme : stabilité par les marges}
+\titlespacing*{\section}{0pt}{8pt}{6pt}
+\titlespacing*{\subsection}{0pt}{9pt plus 2pt}{3pt}
+\setlength{\parskip}{3pt plus 1pt}
+
+% ---- version corrigée ou non ----
+\newif\ifcorrige
+\providecommand{\versioncorrige}{0}
+\ifnum\versioncorrige=1 \corrigetrue\else\corrigefalse\fi
+\ifcorrige\fancyhead[R]{\small\color{red!70!black}TD -- Gamme : stabilité par les marges -- Corrigé}\fi
+
+% cellule du document réponse : vide dans le sujet, en rouge dans le corrigé
+\newcommand{\rp}[1]{\ifcorrige{\color{red!75!black}#1}\fi}
+% questions
+\renewcommand{\question}[1]{\stepcounter{question}\par\smallskip\noindent\hangindent=11mm\hangafter=1%
+  \makebox[11mm][l]{\textbf{\color{bleuSI}Q\thequestion.}}#1\par\smallskip}
+\newtcolorbox{boitecorr}{colback=green!3,colframe=green!45!black,boxrule=0.5pt,leftrule=2.5pt,arc=0pt,breakable,
+  left=5pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+\newcommand{\corr}[1]{\ifcorrige\begin{boitecorr}#1\end{boitecorr}\fi}
+\newcommand{\partie}[1]{\subsection*{#1}}
+\newtcolorbox{objectifs}{colback=bleuSI!5,colframe=bleuSI,boxrule=0.6pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+\newtcolorbox{rappel}[1][Rappels de cours]{colback=white,colframe=bleuSI!60,boxrule=0.4pt,leftrule=3pt,arc=0pt,breakable,
+   left=6pt,right=4pt,title=#1,coltitle=bleuSI,colbacktitle=white,fonttitle=\bfseries,toptitle=1pt,bottomtitle=0pt,fontupper=\small}
+\newtcolorbox{piege}{colback=orange!5,colframe=orange!70!black,boxrule=0.5pt,left=4pt,right=4pt,top=2pt,bottom=2pt,fontupper=\small}
+
+% Un diagramme de la gamme : \diag{G3}{FTBO ou description}{consigne}
+\newcommand{\diag}[3]{\par\needspace{12.5cm}\medskip\noindent
+  \begin{tcolorbox}[colback=bleuSI!6,colframe=bleuSI,boxrule=0.5pt,left=4pt,right=4pt,top=1pt,bottom=1pt,
+     sidebyside,lefthand width=1.5cm,sidebyside align=center seam,segmentation hidden]
+   {\Large\bfseries\color{bleuSI}#1}\tcblower #2\hfill{\small\itshape #3}
+  \end{tcolorbox}\par\nopagebreak}
+
+% ---- styles de tracés ----
+\definecolor{corC}{RGB}{190,20,20}
+\pgfplotsset{
+  bodeG/.style={width=0.96\linewidth,height=4.6cm,grid=both,grid style={gray!22},major grid style={gray!55},
+    ylabel={$G_{dB}$ (dB)},xticklabels={},axis line style={gray!70},tick label style={font=\scriptsize},
+    label style={font=\small},minor y tick num=1,scale only axis=false,clip=true},
+  bodeP/.style={width=0.96\linewidth,height=4.6cm,grid=both,grid style={gray!22},major grid style={gray!55},
+    ylabel={$\varphi$ ($^\circ$)},xlabel={$\omega$ (rad/s)},axis line style={gray!70},tick label style={font=\scriptsize},
+    label style={font=\small},ytick distance=45,minor y tick num=2,clip=true},
+  blackS/.style={width=0.82\linewidth,height=9.5cm,grid=both,grid style={gray!22},major grid style={gray!55},
+    xlabel={$\varphi$ ($^\circ$)},ylabel={$G_{dB}$ (dB)},axis line style={gray!70},tick label style={font=\scriptsize},
+    label style={font=\small},xtick distance=45,minor x tick num=2,minor y tick num=1,clip=true},
+  courbe/.style={very thick,bleuSI,no marks},
+  iso/.style={thin,gray!70,densely dashed,no marks},
+  stepS/.style={width=0.48\linewidth,height=4.6cm,grid=both,grid style={gray!22},major grid style={gray!55},
+    xlabel={$t$ (s)},ylabel={$s(t)$},axis line style={gray!70},tick label style={font=\scriptsize},label style={font=\small},
+    xmin=0,xmax=2,ymin=0,ymax=1.9,ytick distance=0.2,minor y tick num=1}}
+\tikzset{ref/.style={gray!60!black,thin},
+  cor/.style={corC,thick},
+  corarr/.style={corC,very thick,-{Latex[length=2mm]}},
+  corlab/.style={font=\scriptsize\bfseries,text=corC,fill=white,fill opacity=0.8,text opacity=1,inner sep=1pt},
+  pt/.style={circle,fill=corC,inner sep=1.4pt},
+  ptw/.style={circle,fill=bleuSI,inner sep=1.1pt},
+  wlab/.style={font=\tiny,text=bleuSI,anchor=south west,inner sep=1pt}}

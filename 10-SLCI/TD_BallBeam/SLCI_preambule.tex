@@ -1,0 +1,59 @@
+% Préambule commun SLCI 2026 (provisoire, en attendant la classe UPSTI_Document)
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\IfFileExists{french.ldf}{\usepackage[french]{babel}}{\usepackage{babel}}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{fancyhdr,xcolor,titlesec,enumitem,graphicx,longtable,booktabs,array,calc,caption}
+\usepackage[hidelinks]{hyperref}
+\definecolor{bleuSI}{RGB}{0,70,140}
+\definecolor{grisTexte}{RGB}{60,60,60}
+\titleformat{\section}{\color{bleuSI}\normalfont\Large\bfseries}{\thesection}{0.6em}{}[{\color{bleuSI}\titlerule[1.1pt]}]
+\titleformat{\subsection}{\color{bleuSI}\normalfont\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\color{bleuSI}\normalfont\bfseries}{\thesubsubsection}{0.6em}{}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setkeys{Gin}{keepaspectratio}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}\renewcommand{\footrulewidth}{0.3pt}
+\fancyhead[L]{\small\color{grisTexte} CPGE PT -- Lycée Gustave Eiffel -- Automatique}
+\fancyhead[R]{\small\color{grisTexte}SII -- SLCI}
+\fancyfoot[C]{\small\thepage}
+\newcommand{\entete}[2]{%
+  \begin{center}{\color{bleuSI}\Huge\bfseries #1}\\[4pt]{\large #2}\end{center}
+  {\color{bleuSI}\rule{\linewidth}{1.2pt}}\vspace{6pt}}
+\usepackage[most]{tcolorbox}
+\newtcolorbox{encadre}{colback=bleuSI!6,colframe=bleuSI,boxrule=0.6pt,left=4pt,right=4pt,top=3pt,bottom=3pt,breakable}
+\usepackage{tikz}
+\usepackage{adjustbox}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\tikzset{bloc/.style={draw,fill=bleuSI!8,minimum height=9mm,minimum width=16mm,inner sep=3pt},
+  som/.style={draw,circle,minimum size=5mm,inner sep=0pt},
+  fl/.style={-{Latex[length=2mm]},semithick}}
+% Boucle avec perturbation entre A et B, retour #1
+\newcommand{\schemaPert}[1]{\begin{center}\begin{tikzpicture}[node distance=9mm]
+ \node (e) {$E(p)$}; \node[som,right=of e] (s1) {}; \node[bloc,right=of s1] (A) {$A(p)$};
+ \node[som,right=of A] (s2) {}; \node[bloc,right=of s2] (B) {$B(p)$}; \node[right=12mm of B] (s) {$S(p)$};
+ \node[above=7mm of s2] (pe) {$P_{ert}(p)$};
+ \draw[fl] (e)--(s1); \draw[fl] (s1)--node[above]{$\varepsilon(p)$}(A); \draw[fl] (A)--(s2); \draw[fl] (s2)--(B); \draw[fl] (B)--(s);
+ \draw[fl] (pe)--(s2); \node[above left=-1mm of s2,font=\scriptsize]{$+$}; \node[above right=-1mm and 0mm of s2,font=\scriptsize]{$+$};
+ \coordinate (k) at ($(B.east)!0.5!(s.west)$); \node[bloc,below=8mm of B] (C) {$#1$};
+ \draw[semithick] (k)|-(C); \draw[fl] (C)-|(s1); \node[above left=-1mm of s1,font=\scriptsize]{$+$}; \node[below left=-1mm of s1,font=\scriptsize]{$-$};
+\end{tikzpicture}\end{center}}
+\newcommand{\schemaUnitaire}[1]{\begin{center}\begin{tikzpicture}[node distance=10mm]
+ \node (e) {$E(p)$}; \node[som,right=of e] (s1) {}; \node[bloc,right=of s1] (H) {$#1$}; \node[right=14mm of H] (s) {$S(p)$};
+ \draw[fl] (e)--(s1); \draw[fl] (s1)--node[above]{$\varepsilon(p)$}(H); \draw[fl] (H)--(s);
+ \coordinate (k) at ($(H.east)!0.5!(s.west)$); \draw[fl] (k)--++(0,-12mm)-|(s1);
+ \node[above left=-1mm of s1,font=\scriptsize]{$+$}; \node[below left=-1mm of s1,font=\scriptsize]{$-$};
+\end{tikzpicture}\end{center}}
+\newcommand{\schemaPremier}{\schemaUnitaire{\dfrac{K_{sys}}{1+\tau_{sys}\,p}}}
+\newcommand{\schemaSecond}{\schemaUnitaire{\dfrac{K_{sys}}{1+\frac{2\xi_{sys}}{\omega_{0sys}}p+\frac{p^2}{\omega_{0sys}^2}}}}
+\usepackage{newunicodechar}
+\newunicodechar{α}{\ensuremath{\alpha}}\newunicodechar{β}{\ensuremath{\beta}}\newunicodechar{ω}{\ensuremath{\omega}}
+\newunicodechar{−}{\ensuremath{-}}\newunicodechar{°}{\ensuremath{^\circ}}
+\newunicodechar{ξ}{\ensuremath{\xi}}\newunicodechar{φ}{\ensuremath{\varphi}}\newunicodechar{ε}{\ensuremath{\varepsilon}}\newunicodechar{τ}{\ensuremath{\tau}}
+\newcounter{question}
+\newcommand{\question}[1]{\stepcounter{question}\par\smallskip\noindent\begin{tabular}{@{}p{12mm}p{\dimexpr\linewidth-12mm-2\tabcolsep}@{}}\textbf{\color{bleuSI}Q\thequestion.} & #1\end{tabular}\par\smallskip}
+\newcommand{\reponse}[1]{\stepcounter{question}\par\medskip\noindent{\color{bleuSI}\bfseries Q\thequestion.}\quad #1\par}

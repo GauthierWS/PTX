@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur : commande numérique des SLCI</title>
+<style>
+  :root { --bleu:#00468c; --rouge:#b3261e; --orange:#c76a00; --vert:#1b7a3c; --gris:#5b6470; --fond:#f6f7f9; --violet:#6a3d9a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#1d2430; background:var(--fond); }
+  header { background:var(--bleu); color:#fff; padding:10px 18px 0; }
+  header .top { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:19px; margin:0; font-weight:600; }
+  header span { font-size:13px; opacity:.85; }
+  nav.tabs { display:flex; gap:4px; margin-top:10px; flex-wrap:wrap; }
+  nav.tabs button { background:rgba(255,255,255,.12); color:#fff; border:0; padding:8px 14px; font-size:14px; border-radius:8px 8px 0 0; cursor:pointer; }
+  nav.tabs button.on { background:var(--fond); color:var(--bleu); font-weight:600; }
+  nav.tabs button b { display:inline-block; width:20px; height:20px; line-height:20px; border-radius:50%; background:rgba(255,255,255,.25); font-size:12px; margin-right:6px; text-align:center; }
+  nav.tabs button.on b { background:var(--bleu); color:#fff; }
+  section.tab { display:none; }
+  section.tab.on { display:grid; grid-template-columns: 340px 1fr; gap:14px; padding:14px; }
+  @media (max-width: 1000px) { section.tab.on { grid-template-columns: 1fr; } }
+  .panel { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:12px 14px; }
+  .panel h2 { font-size:13.5px; margin:0 0 8px; color:var(--bleu); text-transform:uppercase; letter-spacing:.03em; }
+  .panel h3 { font-size:14px; margin:4px 0 6px; color:#24344a; }
+  .col > .panel + .panel { margin-top:12px; }
+  label.row { display:grid; grid-template-columns: 112px 1fr 74px; align-items:center; gap:8px; font-size:13px; margin:5px 0; }
+  label.row output { font-variant-numeric: tabular-nums; text-align:right; font-size:13px; font-weight:600; }
+  label.row.dis { opacity:.4; }
+  input[type=range] { width:100%; }
+  input[type=number] { width:80px; font-size:13px; padding:2px 4px; }
+  .seg { display:flex; border:1px solid #c9ced6; border-radius:6px; overflow:hidden; margin:4px 0 8px; }
+  .seg button { flex:1; border:0; background:#fff; padding:6px 4px; font-size:13px; cursor:pointer; border-right:1px solid #c9ced6; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--bleu); color:#fff; }
+  .chk { font-size:13px; display:flex; gap:6px; align-items:center; margin:5px 0; }
+  .presets { display:flex; flex-direction:column; gap:5px; }
+  .presets button { font-size:12.5px; padding:6px 8px; border:1px solid #c9ced6; background:#fff; border-radius:5px; cursor:pointer; text-align:left; }
+  .presets button:hover, .presets button.on { border-color:var(--bleu); color:var(--bleu); background:#f0f5fb; }
+  .btn { font-size:12.5px; padding:5px 9px; border:1px solid var(--bleu); color:var(--bleu); background:#fff; border-radius:5px; cursor:pointer; margin:3px 3px 0 0; }
+  .btn.plein { background:var(--bleu); color:#fff; }
+  .btns { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; }
+  .tf { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size:15px; background:#f2f5fa; padding:7px 9px; border-radius:6px; margin:6px 0; line-height:1.6; overflow-x:auto; }
+  .tf.calc { background:#fff7ec; border-left:4px solid var(--orange); }
+  canvas { width:100%; height:260px; display:block; }
+  canvas.h180 { height:180px; } canvas.h200 { height:200px; } canvas.h220 { height:220px; } canvas.h300 { height:300px; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+  @media (max-width: 1300px) { .grid2 { grid-template-columns: 1fr; } }
+  .right > * + * { margin-top:12px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap:8px; }
+  .kpi { background:#fff; border:1px solid #dde1e7; border-radius:8px; padding:8px 10px; }
+  .kpi .l { font-size:12px; color:var(--gris); }
+  .kpi .v { font-size:19px; font-weight:600; font-variant-numeric: tabular-nums; margin-top:2px; }
+  .kpi .s { font-size:11.5px; margin-top:2px; color:var(--gris); }
+  .ok { color:var(--vert); } .ko { color:var(--rouge); } .warn { color:var(--orange); }
+  .explain { font-size:14px; line-height:1.55; }
+  .explain p { margin:6px 0; }
+  .bandeau { font-size:15px; padding:9px 12px; border-radius:8px; font-weight:500; }
+  .bandeau.ok { background:#e8f5ec; color:var(--vert); border:1px solid #b9dfc6; }
+  .bandeau.ko { background:#fbeaea; color:var(--rouge); border:1px solid #efc0bd; }
+  .bandeau.warn { background:#fdf2e4; color:#8a4b00; border:1px solid #f0d3a8; }
+  .legend { font-size:12px; color:var(--gris); display:flex; gap:14px; flex-wrap:wrap; margin:2px 0 4px; }
+  .legend i { display:inline-block; width:18px; height:0; border-top:3px solid; vertical-align:middle; margin-right:4px; }
+  .legend i.d { border-top-style:dashed; } .legend i.p { width:8px; height:8px; border:0; border-radius:50%; }
+  .legend i.band { height:10px; border:0; width:14px; }
+  small.note { color:var(--gris); font-size:12px; display:block; margin-top:4px; line-height:1.4; }
+  table.tab { font-size:13px; border-collapse:collapse; width:100%; font-variant-numeric: tabular-nums; }
+  table.tab th { background:#eef2f8; color:#24344a; font-weight:600; padding:4px 6px; text-align:right; }
+  table.tab td { padding:3px 6px; border-bottom:1px solid #eef0f3; text-align:right; }
+  table.tab tr.cur td { background:#fff3df; font-weight:600; }
+  .retenir { background:#eef5ee; border-left:4px solid var(--vert); padding:8px 12px; border-radius:6px; font-size:13.5px; line-height:1.5; }
+  .retenir b { color:var(--vert); }
+  .retenir ul { margin:4px 0; padding-left:18px; }
+  .exp { background:#f0f5fb; border-left:4px solid var(--bleu); padding:8px 12px; border-radius:6px; font-size:13.5px; line-height:1.5; }
+  .wheelbox { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .wheelbox canvas { width:200px; height:200px; }
+  .wheeltxt { flex:1; min-width:220px; font-size:14px; line-height:1.55; }
+  svg text { font-family: system-ui, sans-serif; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; white-space:pre; background:#1f2733; color:#e6edf3; padding:10px 12px; border-radius:6px; overflow-x:auto; line-height:1.45; }
+  .mono .c { color:#8b98a9; } .mono .n { color:#ffb86c; }
+  details summary { cursor:pointer; color:var(--bleu); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Commande numérique des SLCI : simulateur</h1>
+    <span>CPGE PT · Lycée Gustave Eiffel · du correcteur continu à l'algorithme</span>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-t="t1" class="on"><b>1</b>Échantillonnage et Shannon</button>
+    <button data-t="t2"><b>2</b>Quantification</button>
+    <button data-t="t3"><b>3</b>Correcteurs numériques</button>
+    <button data-t="t4"><b>4</b>Boucle numérique : fil rouge</button>
+  </nav>
+</header>
+
+<!-- =========================================================== ONGLET 1 -->
+<section class="tab on" id="t1">
+  <div class="col">
+    <div class="panel">
+      <h2>Signal et échantillonnage</h2>
+      <label class="row">Fréquence f du signal <input type="range" id="s_f" min="0.2" max="40" step="0.1" value="9"><output id="o_f"></output></label>
+      <label class="row">Fréquence d'éch. f<sub>e</sub> <input type="range" id="s_fe" min="2" max="60" step="0.5" value="10"><output id="o_fe"></output></label>
+      <div class="btns">
+        <button class="btn plein" id="b_sweep">▶ Balayer f de 0 à 2 f<sub>e</sub></button>
+      </div>
+      <label class="chk"><input type="checkbox" id="c_alias" checked> Signal « vu » par le calculateur</label>
+      <label class="chk"><input type="checkbox" id="c_bloq"> Sortie du bloqueur d'ordre zéro</label>
+      <label class="chk"><input type="checkbox" id="c_ret"> Signal retardé de T<sub>e</sub>/2</label>
+    </div>
+    <div class="panel">
+      <h2>Exemples</h2>
+      <div class="presets" id="pre1"></div>
+    </div>
+    <div class="panel retenir">
+      <b>À retenir</b>
+      <ul>
+        <li>Condition de Shannon : <b>f<sub>e</sub> &gt; 2 f<sub>max</sub></b>.</li>
+        <li>Au-delà de f<sub>e</sub>/2, une composante est <b>repliée</b> en |f − n f<sub>e</sub>| : le calculateur voit une oscillation qui n'existe pas.</li>
+        <li>On filtre donc la mesure avant le CAN (filtre anti-repliement).</li>
+        <li>Le bloqueur restitue un escalier en retard d'environ <b>T<sub>e</sub>/2</b>.</li>
+        <li>Shannon est un <b>minimum</b> : pour asservir, on échantillonne bien plus vite (onglet 4).</li>
+      </ul>
+    </div>
+  </div>
+  <div class="right">
+    <div id="ban1" class="bandeau"></div>
+    <div class="panel">
+      <h2>Signal continu, échantillons et signal reconstruit</h2>
+      <div class="legend"><span><i style="border-color:#9aa3ad"></i>signal réel x(t)</span><span><i class="p" style="background:var(--bleu)"></i>échantillons x<sub>k</sub></span><span id="lg_alias"><i class="d" style="border-color:var(--rouge)"></i>signal « vu » (même échantillons)</span><span id="lg_bloq"><i style="border-color:var(--bleu)"></i>bloqueur</span><span id="lg_ret"><i class="d" style="border-color:var(--orange)"></i>x(t − T<sub>e</sub>/2)</span></div>
+      <canvas id="cv1" class="h300"></canvas>
+    </div>
+    <div class="panel">
+      <h2>Axe des fréquences : le repliement</h2>
+      <canvas id="cv1s" class="h180"></canvas>
+      <small class="note">Zone verte : fréquences correctement vues (0 à f<sub>e</sub>/2). Une fréquence au-delà se « replie » comme une feuille pliée en f<sub>e</sub>/2, f<sub>e</sub>, 3f<sub>e</sub>/2…</small>
+    </div>
+    <div class="panel">
+      <h2>Effet stroboscopique : une roue filmée à f<sub>e</sub> images par seconde</h2>
+      <div class="wheelbox">
+        <canvas id="cvw1"></canvas>
+        <canvas id="cvw2"></canvas>
+        <div class="wheeltxt" id="wtxt"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== ONGLET 2 -->
+<section class="tab" id="t2">
+  <div class="col">
+    <div class="panel">
+      <h2>Convertisseur analogique-numérique</h2>
+      <label class="row">Nombre de bits n <input type="range" id="q_n" min="1" max="12" step="1" value="3"><output id="o_qn"></output></label>
+      <label class="row">Plage ΔV <input type="range" id="q_dv" min="1" max="10" step="0.5" value="1"><output id="o_qdv"></output></label>
+      <div class="tf" id="q_form"></div>
+    </div>
+    <div class="panel">
+      <h2>Codeur incrémental</h2>
+      <label class="row">Fentes par tour <input type="range" id="c_N" min="1.7" max="4" step="0.01" value="2.699"><output id="o_cN"></output></label>
+      <label class="row">Période T<sub>e</sub> <input type="range" id="c_Te" min="0.2" max="10" step="0.1" value="1"><output id="o_cTe"></output></label>
+      <label class="chk"><input type="checkbox" id="c_x4" checked> Comptage sur 4 fronts (× 4)</label>
+      <div class="tf" id="c_form"></div>
+    </div>
+    <div class="panel retenir">
+      <b>À retenir</b>
+      <ul>
+        <li>Quantum : <b>q = ΔV / 2<sup>n</sup></b> ; l'erreur est comprise entre 0 et q.</li>
+        <li>La précision d'un asservissement ne peut pas être meilleure que le quantum du capteur.</li>
+        <li>Dériver une mesure quantifiée : la vitesse ne prend que des multiples de <b>q / T<sub>e</sub></b>. Diminuer T<sub>e</sub> dégrade la résolution en vitesse.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="right">
+    <div class="panel">
+      <h2>Signal analogique et valeur codée</h2>
+      <div class="legend"><span><i style="border-color:#9aa3ad"></i>signal</span><span><i style="border-color:var(--bleu)"></i>valeur codée (n bits)</span></div>
+      <canvas id="cv2a" class="h260"></canvas>
+      <canvas id="cv2b" class="h180"></canvas>
+      <small class="note">En bas : erreur de quantification (signal − valeur codée), toujours comprise entre 0 et q.</small>
+    </div>
+    <div class="panel">
+      <h2>Vitesse estimée par différence de deux lectures du codeur</h2>
+      <div class="legend"><span><i style="border-color:#1d2430"></i>vitesse réelle ω(t)</span><span><i style="border-color:var(--bleu)"></i>vitesse estimée ω<sub>k</sub> = (θ<sub>k</sub> − θ<sub>k−1</sub>)/T<sub>e</sub></span></div>
+      <canvas id="cv2c" class="h260"></canvas>
+      <div id="c_ban" class="bandeau" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== ONGLET 3 -->
+<section class="tab" id="t3">
+  <div class="col">
+    <div class="panel">
+      <h2>Correcteur</h2>
+      <div class="seg" id="seg3"></div>
+      <div id="par3"></div>
+      <small class="note">Valeurs par défaut : réglages du fil rouge (cours « Performances et correction »).</small>
+    </div>
+    <div class="panel">
+      <h2>Écart d'entrée ε(t)</h2>
+      <div class="seg" id="seg3in"></div>
+      <label class="row">Période T<sub>e</sub> <input type="range" id="e_Te" min="10" max="200" step="5" value="50"><output id="o_eTe"></output></label>
+      <small class="note">T<sub>e</sub> volontairement grande ici pour bien voir les paliers.</small>
+    </div>
+    <div class="panel">
+      <h2>Calcul pas à pas</h2>
+      <div class="btns">
+        <button class="btn" id="b3reset">⏮ k = 0</button>
+        <button class="btn plein" id="b3step">Pas suivant ▸</button>
+        <button class="btn" id="b3play">▶ Lecture</button>
+        <button class="btn" id="b3all">Tout</button>
+      </div>
+    </div>
+    <div class="panel retenir">
+      <b>Méthode</b>
+      <ul>
+        <li>Écrire l'équation différentielle du correcteur.</li>
+        <li>Remplacer : ∫ε dt → I<sub>k</sub> = I<sub>k−1</sub> + T<sub>e</sub> ε<sub>k</sub> et dε/dt → (ε<sub>k</sub> − ε<sub>k−1</sub>)/T<sub>e</sub>.</li>
+        <li>Isoler u<sub>k</sub> : c'est la ligne que le programme exécute à chaque période.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="right">
+    <div class="panel">
+      <h2>Fonction de transfert et équation de récurrence</h2>
+      <div class="tf" id="f3"></div>
+      <div class="tf calc" id="f3calc"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Entrée du correcteur : écart</h2>
+        <div class="legend"><span><i style="border-color:#9aa3ad"></i>ε(t)</span><span><i class="p" style="background:var(--bleu)"></i>ε<sub>k</sub> lus par le calculateur</span></div>
+        <canvas id="cv3e" class="h220"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Sortie du correcteur : commande</h2>
+        <div class="legend"><span><i style="border-color:#1d2430"></i>correcteur continu C(p)</span><span><i style="border-color:var(--bleu)"></i>u<sub>k</sub> bloqué (numérique)</span></div>
+        <canvas id="cv3u" class="h220"></canvas>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Tableau des valeurs calculées</h2>
+        <div id="tab3"></div>
+      </div>
+      <div class="panel">
+        <h2>Programme correspondant (Python)</h2>
+        <div class="mono" id="code3"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =========================================================== ONGLET 4 -->
+<section class="tab" id="t4">
+  <div class="col">
+    <div class="panel">
+      <h2>Expériences guidées</h2>
+      <div class="presets" id="pre4"></div>
+    </div>
+    <div class="panel">
+      <h2>Correcteur (réglé en continu)</h2>
+      <div class="seg" id="seg4"></div>
+      <div id="par4"></div>
+      <small class="note" id="note4"></small>
+    </div>
+    <div class="panel">
+      <h2>Calculateur</h2>
+      <label class="row">Période T<sub>e</sub> <input type="range" id="l_Te" min="0.5" max="25" step="0.5" value="5"><output id="o_lTe"></output></label>
+      <label class="row">Temps de calcul τ<sub>c</sub> <input type="range" id="l_tc" min="0" max="100" step="5" value="0"><output id="o_ltc"></output></label>
+      <small class="note">τ<sub>c</sub> en % de T<sub>e</sub> : délai entre l'acquisition et l'écriture de la commande (100 % : la commande n'est appliquée qu'au top suivant).</small>
+    </div>
+    <div class="panel">
+      <h2>Capteur et CAN</h2>
+      <label class="chk"><input type="checkbox" id="l_qon"> Quantification de la mesure (plage 0 à 2)</label>
+      <label class="row" id="r_nb">Nombre de bits <input type="range" id="l_nb" min="4" max="16" step="1" value="10"><output id="o_lnb"></output></label>
+      <label class="row">Bruit de mesure σ <input type="range" id="l_br" min="0" max="0.02" step="0.001" value="0"><output id="o_lbr"></output></label>
+      <label class="row">Parasite : amplitude <input type="range" id="l_pa" min="0" max="0.2" step="0.01" value="0"><output id="o_lpa"></output></label>
+      <label class="row" id="r_pf">Parasite : fréquence <input type="range" id="l_pf" min="5" max="400" step="1" value="190"><output id="o_lpf"></output></label>
+      <label class="chk"><input type="checkbox" id="l_aa"> Filtre anti-repliement (RC)</label>
+      <label class="row" id="r_fc">Coupure f<sub>c</sub> <input type="range" id="l_fc" min="5" max="200" step="1" value="40"><output id="o_lfc"></output></label>
+    </div>
+    <div class="panel">
+      <h2>Mise en œuvre</h2>
+      <label class="chk"><input type="checkbox" id="l_sat"> Saturation de la commande ±U<sub>max</sub></label>
+      <label class="row" id="r_um">U<sub>max</sub> <input type="range" id="l_um" min="0.5" max="50" step="0.1" value="5"><output id="o_lum"></output></label>
+      <label class="chk" id="r_aw"><input type="checkbox" id="l_aw"> Anti-emballement de l'intégrale</label>
+      <label class="chk" id="r_df"><input type="checkbox" id="l_df"> Dérivée filtrée (N = 10)</label>
+      <label class="chk" id="r_dm"><input type="checkbox" id="l_dm"> Dérivée sur la mesure seule</label>
+    </div>
+    <div class="panel">
+      <h2>Comparer</h2>
+      <div class="btns">
+        <button class="btn plein" id="b4mem">Mémoriser la courbe</button>
+        <button class="btn" id="b4clr">Effacer</button>
+      </div>
+      <small class="note">Les courbes mémorisées restent affichées en pointillés de couleur pour comparer plusieurs réglages.</small>
+    </div>
+  </div>
+  <div class="right">
+    <div class="exp" id="exp4" style="display:none"></div>
+    <div class="panel">
+      <h2>Structure de la boucle numérique</h2>
+      <div id="svg4"></div>
+    </div>
+    <div class="kpis" id="kpi4"></div>
+    <div id="ban4" class="bandeau"></div>
+    <div class="panel">
+      <h2>Ce que le calculateur exécute toutes les T<sub>e</sub></h2>
+      <div class="tf calc" id="rec4"></div>
+    </div>
+    <div class="panel">
+      <h2>Réponse à un échelon de consigne y<sub>c</sub> = 1</h2>
+      <div class="legend" id="lg4"></div>
+      <canvas id="cv4y" class="h300"></canvas>
+      <canvas id="cv4u" class="h200"></canvas>
+      <div class="btns">
+        <button class="btn plein" id="b4play">▶ Animer la réponse</button>
+        <span style="font-size:13px;align-self:center;margin-left:8px">Instant observé</span>
+        <input type="range" id="l_cur" min="0" max="1000" value="120" style="flex:1;min-width:160px">
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Chronogramme du calculateur (zoom autour de l'instant observé)</h2>
+      <div class="legend"><span><i style="border-color:#9aa3ad"></i>y(t)</span><span><i class="p" style="background:var(--bleu)"></i>mesure lue y<sub>m,k</sub> (acquisition)</span><span><i class="band" style="background:#f6d9b0"></i>calcul (τ<sub>c</sub>)</span><span><i style="border-color:var(--rouge)"></i>commande u(t) bloquée</span><span><i class="p" style="background:var(--rouge)"></i>écriture u<sub>k</sub></span></div>
+      <canvas id="cv4zy" class="h200"></canvas>
+      <canvas id="cv4zu" class="h180"></canvas>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>Bode de la FTBO : effet du retard</h2>
+        <div class="legend"><span><i style="border-color:#9aa3ad"></i>continu</span><span><i style="border-color:var(--bleu)"></i>numérique (retard τ)</span><span><i class="d" style="border-color:var(--violet)"></i>ω<sub>e</sub>/2</span></div>
+        <canvas id="cv4bg" class="h180"></canvas>
+        <canvas id="cv4bp" class="h220"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Marge de phase en fonction de T<sub>e</sub></h2>
+        <canvas id="cv4m" class="h300"></canvas>
+        <small class="note">M<sub>φ</sub><sup>num</sup> ≈ M<sub>φ</sub> − (180/π) ω<sub>c0</sub> τ, avec τ = T<sub>e</sub>/2 (P, PI) ou T<sub>e</sub> (PD, PID, avance de phase), plus τ<sub>c</sub>. Les points sont mesurés sur la boucle échantillonnée simulée.</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+"use strict";
+// ================================================================= outils
+const $ = id => document.getElementById(id);
+// regroupe le texte des étiquettes (avec indices) dans une seule cellule de la grille
+document.querySelectorAll('label.row').forEach(l => { const inp = l.querySelector('input'); const sp = document.createElement('span');
+  while (l.firstChild && l.firstChild !== inp) sp.appendChild(l.firstChild); l.insertBefore(sp, inp); });
+const fmt = (v, d = 2) => (!isFinite(v) ? '∞' : (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d).replace('.', ','));
+const fmtS = (v, s = 3) => { if (!isFinite(v)) return '∞'; if (v === 0) return '0'; const a = Math.abs(v);
+  let d = Math.max(0, s - 1 - Math.floor(Math.log10(a))); d = Math.min(d, 6); return v.toFixed(d).replace('.', ','); };
+const deg = r => r * 180 / Math.PI;
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const COL = { gris:'#9aa3ad', noir:'#1d2430', bleu:'#00468c', rouge:'#b3261e', orange:'#c76a00', vert:'#1b7a3c', violet:'#6a3d9a' };
+const MEMCOL = ['#e07b00', '#1b7a3c', '#6a3d9a', '#c2185b', '#00838f'];
+
+function niceStep(range, n) { const raw = range / n; const p = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+
+// ------------------------------------------------------------- tracé générique
+function plot(cv, o) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return null;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const m = { l: o.ml ?? 56, r: o.mr ?? 14, t: o.mt ?? 10, b: o.mb ?? 30 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  let { xmin, xmax, ymin, ymax } = o;
+  if (ymax - ymin < 1e-12) { ymax += 0.5; ymin -= 0.5; }
+  const lx = Math.log10;
+  const X = o.xlog ? v => m.l + (lx(v) - lx(xmin)) / (lx(xmax) - lx(xmin)) * pw : v => m.l + (v - xmin) / (xmax - xmin) * pw;
+  const Y = v => Math.max(-5000, Math.min(5000, m.t + (ymax - v) / (ymax - ymin) * ph));
+  c.font = '11px system-ui, sans-serif'; c.lineWidth = 1;
+  // grille Y
+  const ys = o.ystep || niceStep(ymax - ymin, o.ny || 5);
+  c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (let v = Math.ceil(ymin / ys - 1e-9) * ys; v <= ymax + 1e-9 * ys; v += ys) {
+    const p = Y(v); c.strokeStyle = Math.abs(v) < ys * 1e-6 ? '#c3c9d1' : '#eceff3'; c.beginPath(); c.moveTo(m.l, p); c.lineTo(m.l + pw, p); c.stroke();
+    c.fillStyle = '#5b6470'; c.fillText(o.yfmt ? o.yfmt(v) : fmtS(Math.abs(v) < ys * 1e-6 ? 0 : v, 3), m.l - 5, p);
+  }
+  // grille X
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  if (o.xlog) {
+    for (let e = Math.floor(lx(xmin)); e <= Math.ceil(lx(xmax)); e++) {
+      for (let k = 1; k < 10; k++) { const v = k * Math.pow(10, e); if (v < xmin * 0.999 || v > xmax * 1.001) continue;
+        const p = X(v); c.strokeStyle = k === 1 ? '#dfe3e8' : '#f2f4f6'; c.beginPath(); c.moveTo(p, m.t); c.lineTo(p, m.t + ph); c.stroke();
+        if (k === 1) { c.fillStyle = '#5b6470'; c.fillText(fmtS(v, 1).replace(/,0+$/, ''), p, m.t + ph + 4); } }
+    }
+  } else {
+    const xs = o.xstep || niceStep(xmax - xmin, o.nx || 8);
+    for (let v = Math.ceil(xmin / xs - 1e-9) * xs; v <= xmax + 1e-9 * xs; v += xs) {
+      const p = X(v); c.strokeStyle = '#eceff3'; c.beginPath(); c.moveTo(p, m.t); c.lineTo(p, m.t + ph); c.stroke();
+      c.fillStyle = '#5b6470'; c.fillText(o.xfmt ? o.xfmt(v) : fmtS(Math.abs(v) < xs * 1e-6 ? 0 : v, 3), p, m.t + ph + 4);
+    }
+  }
+  c.strokeStyle = '#b8c0ca'; c.strokeRect(m.l + .5, m.t + .5, pw, ph);
+  if (o.xlabel) { c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillStyle = '#3c4654'; c.fillText(o.xlabel, m.l + pw, H - 1); }
+  if (o.ylabel) { c.save(); c.translate(12, m.t + ph / 2); c.rotate(-Math.PI / 2); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3c4654'; c.fillText(o.ylabel, 0, 0); c.restore(); }
+  c.save(); c.beginPath(); c.rect(m.l, m.t, pw, ph); c.clip();
+  for (const b of (o.bands || [])) { c.fillStyle = b.color; const x0 = X(Math.max(b.x0, xmin)), x1 = X(Math.min(b.x1, xmax));
+    const y0 = b.y0 !== undefined ? Y(b.y1) : m.t, y1 = b.y0 !== undefined ? Y(b.y0) : m.t + ph; c.fillRect(x0, y0, x1 - x0, y1 - y0); }
+  for (const h of (o.hlines || [])) { c.strokeStyle = h.color; c.lineWidth = h.w || 1; c.setLineDash(h.dash || []); c.beginPath(); c.moveTo(m.l, Y(h.v)); c.lineTo(m.l + pw, Y(h.v)); c.stroke(); }
+  for (const h of (o.vlines || [])) { c.strokeStyle = h.color; c.lineWidth = h.w || 1; c.setLineDash(h.dash || []); c.beginPath(); c.moveTo(X(h.v), m.t); c.lineTo(X(h.v), m.t + ph); c.stroke(); }
+  c.setLineDash([]);
+  for (const s of o.series) {
+    const x = s.x, y = s.y, n = s.n ?? Math.min(x.length, y.length);
+    c.strokeStyle = s.color; c.fillStyle = s.color; c.lineWidth = s.w || 1.6; c.setLineDash(s.dash || []); c.globalAlpha = s.alpha ?? 1;
+    if (s.type === 'points' || s.type === 'stem') {
+      for (let i = 0; i < n; i++) { if (!isFinite(y[i])) continue; const px = X(x[i]), py = Y(y[i]);
+        if (s.type === 'stem') { c.lineWidth = 1; c.beginPath(); c.moveTo(px, Y(s.base || 0)); c.lineTo(px, py); c.stroke(); }
+        c.beginPath(); c.arc(px, py, s.r || 3, 0, 2 * Math.PI); c.fill(); }
+    } else if (s.type === 'step') {
+      c.beginPath(); let started = false;
+      for (let i = 0; i < n; i++) { if (!isFinite(y[i])) { started = false; continue; }
+        const px = X(x[i]), py = Y(y[i]);
+        if (!started) { c.moveTo(px, py); started = true; } else { c.lineTo(px, Y(y[i - 1])); c.lineTo(px, py); } }
+      if (started && s.xend !== undefined) c.lineTo(X(s.xend), Y(y[n - 1]));
+      c.stroke();
+    } else {
+      c.beginPath(); let started = false;
+      for (let i = 0; i < n; i++) { if (!isFinite(y[i]) || !isFinite(x[i])) { started = false; continue; }
+        const px = X(x[i]), py = Y(y[i]); if (!started) { c.moveTo(px, py); started = true; } else c.lineTo(px, py); }
+      c.stroke();
+    }
+    c.globalAlpha = 1; c.setLineDash([]);
+  }
+  for (const t of (o.texts || [])) { c.fillStyle = t.color || '#1d2430'; c.font = (t.bold ? '600 ' : '') + (t.size || 12) + 'px system-ui, sans-serif';
+    c.textAlign = t.align || 'left'; c.textBaseline = t.base || 'bottom';
+    const px = t.px !== undefined ? m.l + t.px * pw : X(t.x), py = t.py !== undefined ? m.t + t.py * ph : Y(t.y);
+    if (t.bg) { const w = c.measureText(t.text).width; c.fillStyle = 'rgba(255,255,255,.85)';
+      const ox = t.align === 'right' ? -w : t.align === 'center' ? -w / 2 : 0; c.fillRect(px + ox - 2, py - (t.base === 'top' ? 0 : 15), w + 4, 16); c.fillStyle = t.color || '#1d2430'; }
+    c.fillText(t.text, px, py); }
+  if (o.cursor !== undefined) { c.strokeStyle = COL.orange; c.lineWidth = 1.5; c.setLineDash([4, 3]); c.beginPath(); c.moveTo(X(o.cursor), m.t); c.lineTo(X(o.cursor), m.t + ph); c.stroke(); c.setLineDash([]); }
+  c.restore();
+  return { X, Y, m, pw, ph, c };
+}
+function range(arrs, n, pad = 0.08) { let lo = Infinity, hi = -Infinity;
+  for (const a of arrs) for (let i = 0; i < (n ?? a.length) && i < a.length; i++) { const v = a[i]; if (isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  if (!isFinite(lo)) { lo = 0; hi = 1; } const d = (hi - lo) || Math.abs(hi) || 1; return [lo - pad * d, hi + pad * d]; }
+
+// ------------------------------------------------------------- liaisons curseurs
+function bind(id, out, f, cb) { const el = $(id); const upd = () => { $(out).textContent = f(+el.value); cb(); }; el.addEventListener('input', upd); $(out).textContent = f(+el.value); return el; }
+
+// ================================================================= ONGLET 1 : Shannon
+const S1 = { sweeping: false, t0: performance.now() };
+function aliasOf(f, fe) { const r = f - Math.round(f / fe) * fe; return r; }
+function drawT1() {
+  const f = +$('s_f').value, fe = +$('s_fe').value, Te = 1 / fe;
+  const r = aliasOf(f, fe), fa = Math.abs(r), ok = f < fe / 2;
+  const Tw = Math.min(4, Math.max(16 / fe, 2.2 / Math.max(f, 0.01), 2.2 / Math.max(fa, 0.01) > 4 ? 0 : 2.2 / Math.max(fa, 0.01)));
+  const N = 3000, t = [], x = [], xa = [], xr = [];
+  for (let i = 0; i <= N; i++) { const tt = Tw * i / N; t.push(tt); x.push(Math.sin(2 * Math.PI * f * tt + 0.3));
+    xa.push(Math.sin(2 * Math.PI * r * tt + 0.3)); xr.push(Math.sin(2 * Math.PI * f * (tt - Te / 2) + 0.3)); }
+  const tk = [], xk = [];
+  for (let k = 0; k * Te <= Tw + 1e-9; k++) { tk.push(k * Te); xk.push(Math.sin(2 * Math.PI * f * k * Te + 0.3)); }
+  const ser = [{ x: t, y: x, color: COL.gris, w: 1.4 }];
+  if ($('c_ret').checked) ser.push({ x: t, y: xr, color: COL.orange, dash: [6, 4], w: 1.8 });
+  if ($('c_bloq').checked) ser.push({ x: tk, y: xk, color: COL.bleu, type: 'step', w: 2, xend: Tw });
+  if ($('c_alias').checked) ser.push({ x: t, y: xa, color: COL.rouge, dash: [7, 4], w: 2.2 });
+  ser.push({ x: tk, y: xk, color: COL.bleu, type: 'stem', r: 3.5 });
+  plot($('cv1'), { xmin: 0, xmax: Tw, ymin: -1.3, ymax: 1.3, series: ser, xlabel: 't (s)', ylabel: 'signal' });
+  $('lg_alias').style.display = $('c_alias').checked ? '' : 'none'; $('lg_bloq').style.display = $('c_bloq').checked ? '' : 'none'; $('lg_ret').style.display = $('c_ret').checked ? '' : 'none';
+  const b = $('ban1');
+  if (ok) { b.className = 'bandeau ok';
+    b.innerHTML = `✓ Shannon respecté : f<sub>e</sub> = ${fmt(fe, 1)} Hz &gt; 2f = ${fmt(2 * f, 1)} Hz. Le calculateur voit bien la fréquence ${fmt(f, 1)} Hz (${fmt(fe / f, 1)} échantillons par période).` +
+      ($('c_bloq').checked || $('c_ret').checked ? ` Le bloqueur retarde d'environ T<sub>e</sub>/2 = ${fmtS(Te / 2 * 1000, 3)} ms, soit un déphasage de −${fmt(180 * f * Te, 0)}° à cette fréquence.` : '');
+  } else { b.className = 'bandeau ko';
+    b.innerHTML = `✗ Repliement : f<sub>e</sub> = ${fmt(fe, 1)} Hz &lt; 2f = ${fmt(2 * f, 1)} Hz. Les échantillons sont ceux d'une sinusoïde de <b>${fmt(fa, 2)} Hz</b> = |${fmt(f, 1)} − ${Math.round(f / fe)} × ${fmt(fe, 1)}| : le calculateur voit une oscillation ${fa < 0.05 ? 'constante (presque immobile)' : 'qui n\'existe pas'}.`;
+  }
+  drawSpectrum(f, fe, r);
+}
+function drawSpectrum(f, fe, r) {
+  const fmax = Math.max(1.25 * f, 1.25 * fe, 2);
+  const pr = plot($('cv1s'), { xmin: 0, xmax: fmax, ymin: 0, ymax: 1.25, ny: 1, yfmt: () => '', ml: 20, mb: 30, xlabel: 'fréquence (Hz)',
+    bands: [{ x0: 0, x1: fe / 2, color: 'rgba(27,122,60,.10)' }, { x0: fe / 2, x1: fmax, color: 'rgba(179,38,30,.05)' }],
+    vlines: [{ v: fe / 2, color: COL.vert, dash: [5, 4], w: 1.5 }, ...Array.from({ length: Math.floor(fmax / (fe / 2)) }, (_, i) => ({ v: (i + 1) * fe / 2, color: i % 2 ? '#c9ced6' : COL.vert, dash: [3, 4] })), { v: fe, color: COL.bleu, w: 1.5 }],
+    texts: [{ x: fe / 2, py: 0.02, text: ' fe/2', color: COL.vert, base: 'top', bold: true }, { x: fe, py: 0.02, text: ' fe', color: COL.bleu, base: 'top', bold: true },
+      { px: 0.005, py: 0.02, text: 'zone vue correctement', color: COL.vert, base: 'top', size: 11 }],
+    series: [] });
+  if (!pr) return;
+  const { X, Y, c } = pr;
+  const arrow = (xx, h, col, lab) => { c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(X(xx), Y(0)); c.lineTo(X(xx), Y(h)); c.stroke();
+    c.beginPath(); c.moveTo(X(xx), Y(h) - 6); c.lineTo(X(xx) - 5, Y(h) + 3); c.lineTo(X(xx) + 5, Y(h) + 3); c.fill();
+    c.font = '600 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(lab, X(xx), Y(h) - 7); };
+  arrow(f, 0.8, COL.noir, 'f = ' + fmt(f, 1) + ' Hz');
+  if (f >= fe / 2) {
+    const fa = Math.abs(r);
+    arrow(fa, 0.55, COL.rouge, 'vue : ' + fmt(fa, 2) + ' Hz');
+    // arc de repliement
+    c.strokeStyle = COL.rouge; c.lineWidth = 1.5; c.setLineDash([5, 4]); c.beginPath();
+    const x0 = X(f), x1 = X(fa), ym = Y(0.25);
+    c.moveTo(x0, Y(0.05)); c.bezierCurveTo(x0, ym - 30, x1, ym - 30, x1, Y(0.05)); c.stroke(); c.setLineDash([]);
+  }
+}
+function drawWheels(now) {
+  const f = +$('s_f').value, fe = +$('s_fe').value;
+  const slow = Math.max(1, Math.min(fe * 0.7, f / 0.15));
+  const tr = (now - S1.t0) / 1000 / slow;
+  const k = Math.floor(tr * fe);
+  const wheel = (cv, ang, trail, title) => {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2 + 8, R = Math.min(W, H) / 2 - 22;
+    c.fillStyle = '#24344a'; c.font = '600 12px system-ui'; c.textAlign = 'center'; c.fillText(title, cx, 13);
+    c.strokeStyle = '#5b6470'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, R, 0, 2 * Math.PI); c.stroke();
+    if (trail) trail.forEach((a, i) => { c.globalAlpha = 0.15 + 0.17 * i; c.fillStyle = COL.rouge; c.beginPath(); c.arc(cx + R * Math.cos(a), cy - R * Math.sin(a), 5, 0, 2 * Math.PI); c.fill(); });
+    c.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) { const a = ang + i * Math.PI / 2; c.strokeStyle = i === 0 ? COL.rouge : '#9aa3ad'; c.lineWidth = i === 0 ? 4 : 2;
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * Math.cos(a), cy - R * Math.sin(a)); c.stroke(); }
+    c.fillStyle = '#24344a'; c.beginPath(); c.arc(cx, cy, 5, 0, 2 * Math.PI); c.fill();
+  };
+  wheel($('cvw1'), 2 * Math.PI * f * tr, null, 'roue réelle (ralenti ×' + fmt(slow, 0) + ')');
+  const tr2 = []; for (let j = 4; j >= 0; j--) tr2.push(2 * Math.PI * f * Math.max(0, k - j) / fe);
+  wheel($('cvw2'), 2 * Math.PI * f * k / fe, tr2.slice(0, 4), 'roue vue à fe = ' + fmt(fe, 1) + ' img/s');
+}
+function wheelText() {
+  const f = +$('s_f').value, fe = +$('s_fe').value, r = aliasOf(f, fe), d = f / fe;
+  const app = r / fe;
+  let sens = Math.abs(r) < 1e-6 ? 'la roue <b>semble immobile</b>' : (r > 0 ? 'la roue semble tourner <b>dans le bon sens</b>' : 'la roue semble tourner <b>à l\'envers</b>');
+  $('wtxt').innerHTML = `La roue tourne à <b>${fmt(f, 1)} tr/s</b>. Entre deux images, elle fait <b>${fmt(d, 2)} tour</b>.<br>` +
+    `L'œil (le calculateur) ne voit qu'un déplacement de ${fmt(app, 2)} tour par image : ${sens}, à ${fmt(Math.abs(r), 2)} tr/s.<br>` +
+    `<span class="${f < fe / 2 ? 'ok' : 'ko'}">${f < fe / 2 ? '✓ moins d\'un demi-tour par image : mouvement bien perçu.' : '✗ plus d\'un demi-tour par image : impossible de savoir comment la roue a vraiment tourné.'}</span>`;
+}
+function loopT1(now) {
+  if (!$('t1').classList.contains('on')) { S1.raf = null; return; }
+  if (S1.sweeping) { const fe = +$('s_fe').value; const el = $('s_f'); let v = +el.value + fe * 0.004;
+    if (v > 2 * fe) { v = 2 * fe; S1.sweeping = false; $('b_sweep').textContent = '▶ Balayer f de 0 à 2 fe'; }
+    el.value = v; $('o_f').textContent = fmt(+el.value, 1) + ' Hz'; drawT1(); wheelText(); }
+  drawWheels(now);
+  S1.raf = requestAnimationFrame(loopT1);
+}
+function initT1() {
+  const cb = () => { drawT1(); wheelText(); };
+  bind('s_f', 'o_f', v => fmt(v, 1) + ' Hz', cb); bind('s_fe', 'o_fe', v => fmt(v, 1) + ' Hz', cb);
+  ['c_alias', 'c_bloq', 'c_ret'].forEach(id => $(id).addEventListener('change', cb));
+  $('b_sweep').addEventListener('click', () => { S1.sweeping = !S1.sweeping;
+    if (S1.sweeping) { $('s_f').value = 0.2; } $('b_sweep').textContent = S1.sweeping ? '⏸ Arrêter le balayage' : '▶ Balayer f de 0 à 2 fe'; });
+  const P = [['Figure du cours : 9 Hz vu à 10 Hz', 9, 10, true, false, false], ['Shannon respecté : 2 Hz à 20 Hz', 2, 20, true, false, false],
+    ['f = fe : le signal semble constant', 10, 10, true, false, false], ['Juste au-dessus de 2f : 4,5 Hz à 10 Hz', 4.5, 10, true, false, false],
+    ['Bloqueur : 0,8 Hz à 10 Hz (retard Te/2)', 0.8, 10, false, true, true]];
+  P.forEach(p => { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => { S1.sweeping = false;
+    $('s_f').value = p[1]; $('s_fe').value = p[2]; $('c_alias').checked = p[3]; $('c_bloq').checked = p[4]; $('c_ret').checked = p[5];
+    $('o_f').textContent = fmt(p[1], 1) + ' Hz'; $('o_fe').textContent = fmt(p[2], 1) + ' Hz'; cb(); }; $('pre1').appendChild(b); });
+  cb();
+}
+
+// ================================================================= ONGLET 2 : quantification
+function drawT2() {
+  const n = +$('q_n').value, dv = +$('q_dv').value, q = dv / Math.pow(2, n);
+  $('q_form').innerHTML = `q = ΔV / 2<sup>n</sup> = ${fmt(dv, 1)} / ${Math.pow(2, n)} = <b>${fmtS(q * 1000, 3)} mV</b><br>${Math.pow(2, n)} niveaux codés`;
+  const t = [], x = [], xq = [], er = [];
+  for (let i = 0; i <= 2000; i++) { const tt = i / 2000; const v = dv * (0.5 + 0.45 * Math.sin(2 * Math.PI * tt) + 0.03 * Math.sin(2 * Math.PI * 7 * tt));
+    const vq = Math.min(Math.floor(v / q), Math.pow(2, n) - 1) * q; t.push(tt); x.push(v); xq.push(vq); er.push(v - vq); }
+  plot($('cv2a'), { xmin: 0, xmax: 1, ymin: 0, ymax: dv, ystep: n <= 4 ? q : undefined, yfmt: v => fmtS(v, 3), xlabel: 't (s)', ylabel: 'tension (V)',
+    series: [{ x: t, y: x, color: COL.gris, w: 1.6 }, { x: t, y: xq, color: COL.bleu, w: 2 }] });
+  plot($('cv2b'), { xmin: 0, xmax: 1, ymin: -0.1 * q, ymax: 1.15 * q, xlabel: 't (s)', ylabel: 'erreur (V)', ny: 3,
+    hlines: [{ v: q, color: COL.rouge, dash: [5, 4] }], texts: [{ px: 0.99, y: q, text: 'q = ' + fmtS(q * 1000, 3) + ' mV', align: 'right', color: COL.rouge, base: 'bottom' }],
+    series: [{ x: t, y: er, color: COL.orange, w: 1.3 }] });
+  // codeur
+  const Nf = Math.round(Math.pow(10, +$('c_N').value)), x4 = $('c_x4').checked, pts = Nf * (x4 ? 4 : 1);
+  const qc = 2 * Math.PI / pts, Te = +$('c_Te').value / 1000;
+  $('o_cN').textContent = Nf;
+  const res = qc / Te;
+  $('c_form').innerHTML = `${pts} points par tour : q = 2π / ${pts} = ${fmtS(qc * 1000, 3)} mrad<br>résolution en vitesse : q / T<sub>e</sub> = <b>${fmtS(res, 3)} rad/s</b>`;
+  const tc = [], om = [], th = [], tf = 0.1, M = 6000; let acc = 0;
+  for (let i = 0; i <= M; i++) { const tt = tf * i / M; const w = 10 + 2 * Math.sin(2 * Math.PI * 15 * tt);
+    if (i) acc += (w + om[i - 1]) / 2 * tf / M; tc.push(tt); om.push(w); th.push(acc); }
+  const tk = [], wk = []; let prev = 0;
+  for (let k = 0; k * Te <= tf + 1e-12; k++) { const tt = k * Te; const idx = Math.min(M, Math.round(tt / tf * M)); const thq = Math.floor(th[idx] / qc + 1e-9) * qc;
+    tk.push(tt); wk.push(k === 0 ? 10 : (thq - prev) / Te); prev = thq; }
+  const [lo, hi] = range([wk, om], undefined, 0.05);
+  plot($('cv2c'), { xmin: 0, xmax: tf, ymin: Math.max(lo, -5), ymax: Math.min(hi, 40), xlabel: 't (s)', ylabel: 'ω (rad/s)',
+    series: [{ x: tk, y: wk, color: COL.bleu, type: 'step', xend: tf, w: 1.6 }, { x: tc, y: om, color: COL.noir, w: 2.4 }] });
+  const b = $('c_ban');
+  if (res > 2) { b.className = 'bandeau ko'; b.innerHTML = `✗ La vitesse estimée ne peut valoir que des multiples de ${fmtS(res, 3)} rad/s : elle saute entre deux niveaux, et l'action dérivée amplifiera ces sauts. Augmenter T<sub>e</sub> ou la résolution du codeur.`; }
+  else if (res > 0.3) { b.className = 'bandeau warn'; b.innerHTML = `Compromis : résolution ${fmtS(res, 3)} rad/s. Une T<sub>e</sub> plus grande lisse la mesure mais la retarde (≈ T<sub>e</sub>/2 = ${fmtS(Te * 500, 3)} ms).`; }
+  else { b.className = 'bandeau ok'; b.innerHTML = `✓ Bonne résolution (${fmtS(res, 3)} rad/s), mais la vitesse estimée est en retard d'environ T<sub>e</sub>/2 = ${fmtS(Te * 500, 3)} ms : visible sur la courbe.`; }
+}
+function initT2() {
+  bind('q_n', 'o_qn', v => v + ' bits', drawT2); bind('q_dv', 'o_qdv', v => fmt(v, 1) + ' V', drawT2);
+  bind('c_Te', 'o_cTe', v => fmt(v, 1) + ' ms', drawT2); $('c_N').addEventListener('input', drawT2); $('c_x4').addEventListener('change', drawT2);
+}
+
+// ================================================================= correcteurs (communs onglets 3 et 4)
+const CORS = {
+  P:   { nom: 'P', p: [['Kp', 3.68, '']], tauK: 0.5, tf: 1.2, cp: 'K<sub>p</sub>' },
+  I:   { nom: 'I', p: [['Ki', 4.66, 's⁻¹']], tauK: 0.5, tf: 2, cp: 'K<sub>i</sub> / p' },
+  PI:  { nom: 'PI', p: [['Kp', 2.33, ''], ['Ki', 4.66, 's⁻¹']], tauK: 0.5, tf: 2.5, cp: 'K<sub>p</sub> + K<sub>i</sub> / p' },
+  PD:  { nom: 'PD', p: [['Kp', 19.8, ''], ['Kd', 1.98, 's']], tauK: 1, tf: 0.4, cp: 'K<sub>p</sub> + K<sub>d</sub> p' },
+  PID: { nom: 'PID', p: [['Kp', 21.2, ''], ['Ki', 35.4, 's⁻¹'], ['Kd', 1.77, 's']], tauK: 1, tf: 0.6, cp: 'K<sub>p</sub> + K<sub>i</sub> / p + K<sub>d</sub> p' },
+  AV:  { nom: 'Avance', p: [['K', 6.4, ''], ['a', 3.6, ''], ['T', 0.026, 's']], tauK: 1, tf: 1.0, cp: 'K (1 + aTp) / (1 + Tp)' },
+};
+const NOTES = { P: 'K<sub>p</sub> = 3,68 : M<sub>φ</sub> = 45° en continu.', PI: 'PI : K<sub>p</sub> = 2,33, T<sub>i</sub> = 0,5 s (K<sub>i</sub> = K<sub>p</sub>/T<sub>i</sub>).',
+  PD: 'PD : K<sub>p</sub> = 19,8, T<sub>d</sub> = 0,1 s (K<sub>d</sub> = K<sub>p</sub> T<sub>d</sub>).', PID: 'PID série K = 17,7, T<sub>i</sub> = 0,5 s, T<sub>d</sub> = 0,1 s, mis sous forme parallèle.',
+  AV: 'Avance de phase : a = 3,6, T = 26 ms, K = 6,4 (ω<sub>c0</sub> = 20 rad/s).' };
+
+// fabrique d'un correcteur numérique (équation de récurrence, Euler arrière)
+function makeCor(cor, P, Te, opt = {}) {
+  let I = 0, ep = 0, up = 0, yp = 0, D = 0;
+  const Tf = (cor === 'PID' || cor === 'PD') && opt.dfilt ? (P.Kd / P.Kp) / 10 : 0;
+  return function (e, ym) {
+    const r = { e, ep, Iprev: I, up };
+    let u;
+    if (cor === 'P') u = P.Kp * e;
+    else if (cor === 'I') { u = up + P.Ki * Te * e; up = u; }
+    else if (cor === 'AV') { u = (P.T * up + P.K * ((Te + P.a * P.T) * e - P.a * P.T * ep)) / (P.T + Te); up = u; }
+    else {
+      const de = opt.dmes ? -(ym - yp) : (e - ep);
+      if (cor === 'PD' || cor === 'PID') D = Tf > 0 ? (Tf * D + P.Kd * de) / (Tf + Te) : P.Kd * de / Te;
+      else D = 0;
+      const kp = P.Kp, ki = cor === 'PD' ? 0 : P.Ki;
+      if (ki) {
+        const ut = kp * e + ki * (I + Te * e) + D;
+        const bloque = opt.umax && opt.aw && ((ut > opt.umax && e > 0) || (ut < -opt.umax && e < 0));
+        if (!bloque) I += Te * e;
+      }
+      u = kp * e + ki * I + D;
+    }
+    r.I = I; r.D = D; r.u = u;
+    ep = e; yp = ym;
+    if (opt.umax) u = Math.max(-opt.umax, Math.min(opt.umax, u));
+    r.us = u;
+    return r;
+  };
+}
+// réponse fréquentielle du correcteur continu
+function Cjw(cor, P, w, opt = {}) {
+  const Tf = (cor === 'PID' || cor === 'PD') && opt.dfilt ? (P.Kd / P.Kp) / 10 : 0;
+  // dérivée filtrée : Kd jw / (1 + jw Tf)
+  const dre = P.Kd ? (P.Kd * w * w * Tf) / (1 + w * w * Tf * Tf) : 0, dim = P.Kd ? (P.Kd * w) / (1 + w * w * Tf * Tf) : 0;
+  switch (cor) {
+    case 'P': return [P.Kp, 0];
+    case 'I': return [0, -P.Ki / w];
+    case 'PI': return [P.Kp, -P.Ki / w];
+    case 'PD': return [P.Kp + dre, dim];
+    case 'PID': return [P.Kp + dre, dim - P.Ki / w];
+    case 'AV': { const a = P.a, T = P.T; const nr = 1, ni = a * T * w, dr = 1, di = T * w; const den = dr * dr + di * di;
+      return [P.K * (nr * dr + ni * di) / den, P.K * (ni * dr - nr * di) / den]; }
+  }
+}
+
+// ================================================================= ONGLET 3 : correcteurs numériques
+const S3 = { cor: 'PID', inp: 'step', k: Infinity, P: {}, timer: null };
+const INP = { step: ['Échelon', t => 1], ramp: ['Rampe', t => t], sin: ['Sinus 1 Hz', t => Math.sin(2 * Math.PI * t)] };
+function paramsUI(box, cor, store, cb, tag) {
+  box.innerHTML = '';
+  CORS[cor].p.forEach(([k, v, u]) => {
+    if (store[k] === undefined) store[k] = v;
+    const l = document.createElement('label'); l.className = 'row';
+    l.innerHTML = `<span>${k.replace(/^K(\w+)/, 'K<sub>$1</sub>')} ${u ? '(' + u + ')' : ''}</span><input type="number" step="any" value="${store[k]}"><span></span>`;
+    l.querySelector('input').addEventListener('input', ev => { const x = parseFloat(ev.target.value); if (isFinite(x)) { store[k] = x; cb(); } });
+    box.appendChild(l);
+  });
+}
+function recurrenceHTML(cor, P, Te, opt = {}) {
+  const n = v => fmtS(v, 3);
+  const Tf = opt.dfilt ? (P.Kd / P.Kp) / 10 : 0;
+  const dterm = opt.dmes ? '−(y<sub>m,k</sub> − y<sub>m,k−1</sub>)' : '(ε<sub>k</sub> − ε<sub>k−1</sub>)';
+  switch (cor) {
+    case 'P': return `u<sub>k</sub> = K<sub>p</sub> ε<sub>k</sub> = <b>${n(P.Kp)} ε<sub>k</sub></b>`;
+    case 'I': return `u<sub>k</sub> = u<sub>k−1</sub> + K<sub>i</sub> T<sub>e</sub> ε<sub>k</sub> = <b>u<sub>k−1</sub> + ${n(P.Ki * Te)} ε<sub>k</sub></b>`;
+    case 'PI': return `I<sub>k</sub> = I<sub>k−1</sub> + T<sub>e</sub> ε<sub>k</sub> = <b>I<sub>k−1</sub> + ${n(Te)} ε<sub>k</sub></b>${opt.aw ? ' <span style="font-size:12px">(sauf si saturé dans le sens de ε)</span>' : ''}<br>u<sub>k</sub> = K<sub>p</sub> ε<sub>k</sub> + K<sub>i</sub> I<sub>k</sub> = <b>${n(P.Kp)} ε<sub>k</sub> + ${n(P.Ki)} I<sub>k</sub></b>`;
+    case 'PD': case 'PID': {
+      let s = cor === 'PID' ? `I<sub>k</sub> = I<sub>k−1</sub> + T<sub>e</sub> ε<sub>k</sub> = <b>I<sub>k−1</sub> + ${n(Te)} ε<sub>k</sub></b>${opt.aw ? ' <span style="font-size:12px">(sauf si saturé dans le sens de ε)</span>' : ''}<br>` : '';
+      if (Tf > 0) s += `D<sub>k</sub> = [T<sub>f</sub> D<sub>k−1</sub> + K<sub>d</sub> ${dterm}] / (T<sub>f</sub> + T<sub>e</sub>) = <b>${n(Tf / (Tf + Te))} D<sub>k−1</sub> + ${n(P.Kd / (Tf + Te))} ${dterm}</b><br>`;
+      else s += `D<sub>k</sub> = K<sub>d</sub> ${dterm} / T<sub>e</sub> = <b>${n(P.Kd / Te)} ${dterm}</b><br>`;
+      s += `u<sub>k</sub> = <b>${n(P.Kp)} ε<sub>k</sub>${cor === 'PID' ? ' + ' + n(P.Ki) + ' I<sub>k</sub>' : ''} + D<sub>k</sub></b>`;
+      return s; }
+    case 'AV': return `u<sub>k</sub> = [T u<sub>k−1</sub> + K((T<sub>e</sub> + aT) ε<sub>k</sub> − aT ε<sub>k−1</sub>)] / (T + T<sub>e</sub>)<br>= <b>${n(P.T / (P.T + Te))} u<sub>k−1</sub> + ${n(P.K * (Te + P.a * P.T) / (P.T + Te))} ε<sub>k</sub> − ${n(P.K * P.a * P.T / (P.T + Te))} ε<sub>k−1</sub></b>`;
+  }
+}
+function drawT3() {
+  const cor = S3.cor, P = S3.P[cor], Te = +$('e_Te').value / 1000, tf = 1.0, fe = INP[S3.inp][1];
+  const K = Math.floor(tf / Te + 1e-9);
+  const kc = Math.min(S3.k, K);
+  // discret
+  const C = makeCor(cor, P, Te); const rows = [];
+  for (let k = 0; k <= K; k++) { const r = C(fe(k * Te), 0); r.k = k; r.t = k * Te; rows.push(r); }
+  // continu (pas très fin)
+  const dt = 2e-4, Cc = makeCor(cor, P, dt), tc = [], uc = [], ec = [];
+  for (let i = 0; i * dt <= tf + 1e-12; i++) { const t = i * dt; const r = Cc(fe(t), 0); tc.push(t); ec.push(fe(t)); uc.push(r.u); }
+  const dirac = S3.inp === 'step' && (cor === 'PD' || cor === 'PID');
+  if (dirac) { uc[0] = NaN; }
+  if (S3.inp === 'step' && cor !== 'AV') { tc.unshift(0); uc.unshift(0); ec.unshift(0); tc[1] = 1e-9; }
+  const tk = rows.map(r => r.t), ek = rows.map(r => r.e), uk = rows.map(r => r.u);
+  const shown = kc + 1;
+  const [elo, ehi] = range([ec], undefined, 0.12);
+  plot($('cv3e'), { xmin: 0, xmax: tf, ymin: Math.min(elo, -0.1), ymax: ehi, xlabel: 't (s)', ylabel: 'ε',
+    series: [{ x: tc, y: ec, color: COL.gris, w: 1.8 }, { x: tk, y: ek, color: COL.bleu, type: 'stem', n: shown, r: 3.5 },
+      ...(isFinite(S3.k) ? [{ x: [tk[kc]], y: [ek[kc]], color: COL.orange, type: 'points', r: 6 }] : [])],
+    cursor: isFinite(S3.k) ? tk[kc] : undefined });
+  const [ulo, uhi] = range([uc, uk.slice(0, Math.max(shown, 1))], undefined, 0.1);
+  const lo = Math.min(ulo, 0), hi = Math.max(uhi, 0.1);
+  const texts = [];
+  if (dirac) texts.push({ x: 0.012, py: 0.97, text: '(en continu : impulsion de Dirac K_d δ(t) en t = 0, non représentée)', base: 'bottom', color: COL.noir, size: 11 });
+  if (cor === 'PD' || cor === 'PID') if (S3.inp === 'step') texts.push({ x: tk[0], y: uk[0], text: `  u₀ = ${fmtS(uk[0], 3)} : « coup de dérivée » K_d/T_e`, color: COL.bleu, base: 'middle', size: 11 });
+  plot($('cv3u'), { xmin: 0, xmax: tf, ymin: lo, ymax: hi, xlabel: 't (s)', ylabel: 'u',
+    series: [{ x: tc, y: uc, color: COL.noir, w: 2.2 }, { x: tk, y: uk, color: COL.bleu, type: 'step', n: shown, xend: Math.min(tf, (kc + 1) * Te), w: 2 },
+      { x: tk, y: uk, color: COL.bleu, type: 'points', n: shown, r: 3 },
+      ...(isFinite(S3.k) ? [{ x: [tk[kc]], y: [uk[kc]], color: COL.orange, type: 'points', r: 6 }] : [])],
+    texts, cursor: isFinite(S3.k) ? tk[kc] : undefined });
+  // formules
+  $('f3').innerHTML = `C(p) = ${CORS[cor].cp} &nbsp;&nbsp;⟶&nbsp;&nbsp; T<sub>e</sub> = ${fmtS(Te * 1000, 3)} ms :<br>` + recurrenceHTML(cor, P, Te);
+  const r = rows[kc], n = v => fmtS(v, 4);
+  let s = `<b>Instant k = ${kc}</b> (t = ${fmtS(r.t, 3)} s) : ε<sub>${kc}</sub> = ${n(r.e)}${kc > 0 || ['PD','PID','AV'].includes(cor) ? ', ε<sub>' + (kc - 1) + '</sub> = ' + n(r.ep) : ''}<br>`;
+  switch (cor) {
+    case 'P': s += `u<sub>${kc}</sub> = ${n(P.Kp)} × ${n(r.e)} = <b>${n(r.u)}</b>`; break;
+    case 'I': s += `u<sub>${kc}</sub> = ${n(r.up)} + ${n(P.Ki)} × ${n(Te)} × ${n(r.e)} = <b>${n(r.u)}</b>`; break;
+    case 'PI': s += `I<sub>${kc}</sub> = ${n(r.Iprev)} + ${n(Te)} × ${n(r.e)} = ${n(r.I)}<br>u<sub>${kc}</sub> = ${n(P.Kp)} × ${n(r.e)} + ${n(P.Ki)} × ${n(r.I)} = <b>${n(r.u)}</b>`; break;
+    case 'PD': s += `u<sub>${kc}</sub> = ${n(P.Kp)} × ${n(r.e)} + ${n(P.Kd)} × (${n(r.e)} − ${n(r.ep)}) / ${n(Te)} = <b>${n(r.u)}</b>`; break;
+    case 'PID': s += `I<sub>${kc}</sub> = ${n(r.Iprev)} + ${n(Te)} × ${n(r.e)} = ${n(r.I)}<br>u<sub>${kc}</sub> = ${n(P.Kp)} × ${n(r.e)} + ${n(P.Ki)} × ${n(r.I)} + ${n(P.Kd)} × (${n(r.e)} − ${n(r.ep)}) / ${n(Te)} = <b>${n(r.u)}</b>`; break;
+    case 'AV': s += `u<sub>${kc}</sub> = [${n(P.T)} × ${n(r.up)} + ${n(P.K)} × ((${n(Te)} + ${n(P.a * P.T)}) × ${n(r.e)} − ${n(P.a * P.T)} × ${n(r.ep)})] / (${n(P.T)} + ${n(Te)}) = <b>${n(r.u)}</b>`; break;
+  }
+  $('f3calc').innerHTML = s;
+  // tableau
+  const hasI = cor === 'PI' || cor === 'PID';
+  let h = `<table class="tab"><tr><th>k</th><th>t<sub>k</sub> (s)</th><th>ε<sub>k</sub></th>${['PD', 'PID', 'AV'].includes(cor) ? '<th>ε<sub>k</sub> − ε<sub>k−1</sub></th>' : ''}${hasI ? '<th>I<sub>k</sub></th>' : ''}<th>u<sub>k</sub></th></tr>`;
+  const k0 = Math.max(0, kc - 11);
+  for (let k = k0; k <= kc; k++) { const q = rows[k];
+    h += `<tr class="${k === kc && isFinite(S3.k) ? 'cur' : ''}"><td>${k}</td><td>${fmtS(q.t, 3)}</td><td>${fmtS(q.e, 4)}</td>${['PD', 'PID', 'AV'].includes(cor) ? '<td>' + fmtS(q.e - q.ep, 4) + '</td>' : ''}${hasI ? '<td>' + fmtS(q.I, 4) + '</td>' : ''}<td>${fmtS(q.u, 4)}</td></tr>`; }
+  $('tab3').innerHTML = h + '</table>' + (k0 > 0 ? '<small class="note">(seules les 12 dernières lignes sont affichées)</small>' : '');
+  // code
+  const code = {
+    P: `<span class="c"># à chaque top d'horloge (toutes les Te)</span>\ne = consigne - mesure\nu = Kp * e`,
+    I: `u_prec = <span class="n">0.0</span>                  <span class="c"># variable mémoire</span>\n<span class="c"># à chaque top d'horloge</span>\ne = consigne - mesure\nu = u_prec + Ki * Te * e\nu_prec = u`,
+    PI: `I = <span class="n">0.0</span>                       <span class="c"># variable mémoire</span>\n<span class="c"># à chaque top d'horloge</span>\ne = consigne - mesure\nI = I + Te * e                <span class="c"># rectangles</span>\nu = Kp * e + Ki * I`,
+    PD: `e_prec = <span class="n">0.0</span>                  <span class="c"># variable mémoire</span>\n<span class="c"># à chaque top d'horloge</span>\ne = consigne - mesure\nD = Kd * (e - e_prec) / Te    <span class="c"># différence arrière</span>\ne_prec = e\nu = Kp * e + D`,
+    PID: `I, e_prec = <span class="n">0.0</span>, <span class="n">0.0</span>          <span class="c"># variables mémoires</span>\n<span class="c"># à chaque top d'horloge</span>\ne = consigne - mesure\nI = I + Te * e                <span class="c"># intégrale (rectangles)</span>\nD = (e - e_prec) / Te         <span class="c"># dérivée (différence arrière)</span>\ne_prec = e\nu = Kp * e + Ki * I + Kd * D`,
+    AV: `u_prec, e_prec = <span class="n">0.0</span>, <span class="n">0.0</span>     <span class="c"># variables mémoires</span>\n<span class="c"># à chaque top d'horloge</span>\ne = consigne - mesure\nu = (T*u_prec + K*((Te + a*T)*e - a*T*e_prec)) / (T + Te)\nu_prec, e_prec = u, e`,
+  }[cor];
+  const vals = Object.entries(P).map(([k, v]) => `${k} = ${String(v)}`).join(', ');
+  $('code3').innerHTML = `<span class="c"># ${vals}, Te = ${Te}</span>\n` + code;
+}
+function initT3() {
+  const seg = $('seg3');
+  ['P', 'I', 'PI', 'PD', 'PID', 'AV'].forEach(c => { const b = document.createElement('button'); b.textContent = CORS[c].nom; b.dataset.c = c;
+    b.onclick = () => { S3.cor = c; [...seg.children].forEach(x => x.classList.toggle('on', x.dataset.c === c)); S3.P[c] = S3.P[c] || {}; paramsUI($('par3'), c, S3.P[c], drawT3); drawT3(); };
+    seg.appendChild(b); });
+  const segi = $('seg3in');
+  Object.entries(INP).forEach(([k, v]) => { const b = document.createElement('button'); b.textContent = v[0]; b.dataset.c = k;
+    b.onclick = () => { S3.inp = k; [...segi.children].forEach(x => x.classList.toggle('on', x.dataset.c === k)); drawT3(); }; segi.appendChild(b); });
+  segi.children[0].classList.add('on');
+  bind('e_Te', 'o_eTe', v => v + ' ms', drawT3);
+  const stop = () => { clearInterval(S3.timer); S3.timer = null; $('b3play').textContent = '▶ Lecture'; };
+  $('b3reset').onclick = () => { stop(); S3.k = 0; drawT3(); };
+  $('b3step').onclick = () => { stop(); const K = Math.floor(1 / (+$('e_Te').value / 1000) + 1e-9); S3.k = isFinite(S3.k) ? Math.min(S3.k + 1, K) : 0; drawT3(); };
+  $('b3all').onclick = () => { stop(); S3.k = Infinity; drawT3(); };
+  $('b3play').onclick = () => { if (S3.timer) { stop(); return; } if (!isFinite(S3.k)) S3.k = 0; $('b3play').textContent = '⏸ Pause';
+    S3.timer = setInterval(() => { const K = Math.floor(1 / (+$('e_Te').value / 1000) + 1e-9); if (S3.k >= K) { stop(); return; } S3.k++; drawT3(); }, 450); };
+  seg.querySelector('[data-c=PID]').click();
+}
+
+// ================================================================= ONGLET 4 : boucle numérique sur le fil rouge
+// G(p) = 2 / ((1 + 0,5p)(1 + 0,1p)(1 + 0,02p))
+const TAU = [0.5, 0.1, 0.02], KG = 2;
+const S4 = { cor: 'PID', P: {}, mem: [], cur: 0.12, playing: false, sim: null, ref: null };
+function Gjw(w) { let mag = KG, ph = 0; for (const t of TAU) { mag /= Math.hypot(1, w * t); ph -= Math.atan(w * t); } return [mag, ph]; }
+function loopFR(cor, P, w, opt) { const c = Cjw(cor, P, w, opt), [gm, gp] = Gjw(w); let mag = Math.hypot(c[0], c[1]) * gm, ph = Math.atan2(c[1], c[0]) + gp;
+  if (opt.aa) { mag /= Math.hypot(1, w / opt.wf); ph -= Math.atan(w / opt.wf); } return [mag, ph]; }
+function margins(cor, P, opt) {
+  const N = 4000, a = -2, b = 4; let prev = null;
+  for (let i = 0; i <= N; i++) { const w = Math.pow(10, a + (b - a) * i / N); const [m, ph] = loopFR(cor, P, w, opt);
+    if (prev && prev.m >= 1 && m < 1) { const f = Math.log(prev.m) / (Math.log(prev.m) - Math.log(m)); const wc = Math.pow(10, Math.log10(prev.w) + f * (Math.log10(w) - Math.log10(prev.w)));
+      const phc = loopFR(cor, P, wc, opt)[1]; return { wc, Mphi: 180 + deg(phc) }; }
+    prev = { w, m }; }
+  return { wc: NaN, Mphi: NaN };
+}
+// simulation hybride : procédé continu (RK4, pas fin) + calculateur (échantillonnage, CAN, algorithme, temps de calcul, bloqueur)
+function simLoop(o) {
+  const { cor, P, Te, tf } = o;
+  const hmax = Math.min(5e-4, o.pa > 0 ? 1 / (20 * o.pf) : 5e-4);
+  const m = Math.max(1, Math.ceil(Te / hmax - 1e-9)), h = Te / m;
+  const d = Math.round((o.tc || 0) * Te / h);
+  const N = Math.round(tf / h);
+  const C = makeCor(cor, P, Te, { dfilt: o.dfilt, dmes: o.dmes, umax: o.sat ? o.umax : 0, aw: o.aw });
+  const q = o.nb ? 2 / Math.pow(2, o.nb) : 0;
+  const wf = o.aa ? 2 * Math.PI * o.fc : 0;
+  let x = [0, 0, 0, 0]; // 3 états du procédé + filtre anti-repliement
+  const par = t => o.pa ? o.pa * Math.sin(2 * Math.PI * o.pf * t) : 0;
+  const deriv = (s, u, t) => [(KG * u - s[0]) / TAU[0], (s[0] - s[1]) / TAU[1], (s[1] - s[2]) / TAU[2], wf ? (s[2] + par(t) - s[3]) * wf : 0];
+  const dec = Math.max(1, Math.floor(N / 12000));
+  const T = [], Y = [], U = [], YM = [], tk = [], ymk = [], uk = [], tw = [];
+  const queue = []; let u = 0, unstable = false;
+  for (let i = 0; i <= N; i++) {
+    const t = i * h, y = x[2];
+    const ymc = wf ? x[3] : y + par(t);
+    if (i % m === 0) {
+      let ym = ymc + (o.br ? o.br * gauss() : 0);
+      if (q) ym = Math.max(0, Math.min(2 - q, Math.floor(ym / q) * q));
+      const r = C(1 - ym, ym);
+      tk.push(t); ymk.push(ym); uk.push(r.us); tw.push(t + d * h);
+      queue.push([i + d, r.us]);
+    }
+    while (queue.length && queue[0][0] <= i) u = queue.shift()[1];
+    if (i % dec === 0 || i === N) { T.push(t); Y.push(y); U.push(u); YM.push(ymc); }
+    if (!isFinite(y) || Math.abs(y) > 1e3) { unstable = true; break; }
+    const k1 = deriv(x, u, t), x2 = x.map((v, j) => v + h / 2 * k1[j]), k2 = deriv(x2, u, t + h / 2),
+      x3 = x.map((v, j) => v + h / 2 * k2[j]), k3 = deriv(x3, u, t + h / 2), x4 = x.map((v, j) => v + h * k3[j]), k4 = deriv(x4, u, t + h);
+    x = x.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+  }
+  return { T, Y, U, YM, tk, ymk, uk, tw, unstable, h: h * dec, Te };
+}
+function metrics(s, tf) {
+  const n = s.Y.length; if (s.unstable) return { unstable: true };
+  const i0 = Math.floor(n * 0.85); let yf = 0; for (let i = i0; i < n; i++) yf += s.Y[i]; yf /= (n - i0);
+  let mx = -Infinity, mn = Infinity; for (let i = 0; i < n; i++) if (s.Y[i] > mx) mx = s.Y[i];
+  const j0 = Math.floor(n * 0.6); for (let i = j0; i < n; i++) { mn = Math.min(mn, s.Y[i]); }
+  let mx2 = -Infinity; for (let i = j0; i < n; i++) mx2 = Math.max(mx2, s.Y[i]);
+  const D1 = Math.max(0, (mx - yf) / yf * 100);
+  let t5 = 0; for (let i = n - 1; i >= 0; i--) if (Math.abs(s.Y[i] - yf) > 0.05 * Math.abs(yf)) { t5 = s.T[Math.min(i + 1, n - 1)]; break; }
+  const growing = (mx2 - mn) > 0.3 && (mx2 - mn) > 0.5 * (mx - Math.min(...s.Y.slice(0, j0)));
+  return { yf, D1, t5, settled: t5 < 0.95 * tf, ripple: mx2 - mn, unstable: false, growing };
+}
+function opt4() {
+  return { Te: +$('l_Te').value / 1000, tc: +$('l_tc').value / 100, nb: $('l_qon').checked ? +$('l_nb').value : 0, br: +$('l_br').value,
+    pa: +$('l_pa').value, pf: +$('l_pf').value, aa: $('l_aa').checked, fc: +$('l_fc').value, sat: $('l_sat').checked, umax: +$('l_um').value,
+    aw: $('l_aw').checked, dfilt: $('l_df').checked, dmes: $('l_dm').checked };
+}
+function svg4(o, mg) {
+  const hasF = o.aa, q = o.nb ? 2 / Math.pow(2, o.nb) : 0;
+  const box = (x, y, w, h, t1, t2, cls) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" class="${cls}"/><text x="${x + w / 2}" y="${y + h / 2 - (t2 ? 6 : -4)}" text-anchor="middle" font-size="13" font-weight="600">${t1}</text>${t2 ? `<text x="${x + w / 2}" y="${y + h / 2 + 12}" text-anchor="middle" font-size="11.5" fill="#3c4654">${t2}</text>` : ''}`;
+  const ar = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#24344a" stroke-width="1.6" marker-end="url(#ah)"/>`;
+  return `<svg viewBox="0 0 960 200" width="100%" style="max-height:230px">
+  <defs><marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#24344a"/></marker>
+  <style>.num{fill:#e3edf8;stroke:#00468c;stroke-width:1.5}.conv{fill:#e4f3e8;stroke:#1b7a3c;stroke-width:1.5}.proc{fill:#fff;stroke:#24344a;stroke-width:1.5}.off{fill:#f4f5f7;stroke:#c3c9d1;stroke-dasharray:4 3}</style></defs>
+  <rect x="40" y="8" width="388" height="186" rx="10" fill="rgba(0,70,140,.04)" stroke="#00468c" stroke-dasharray="6 4"/>
+  <text x="50" y="24" font-size="12" fill="#00468c" font-weight="600">calculateur : toutes les Te = ${fmtS(o.Te * 1000, 3)} ms (fe = ${fmtS(1 / o.Te, 3)} Hz)${o.tc ? ', calcul τc = ' + fmtS(o.tc * o.Te * 1000, 3) + ' ms' : ''}</text>
+  <text x="2" y="66" font-size="13">yc</text>${ar(20, 62, 62, 62)}
+  <circle cx="72" cy="62" r="10" fill="#fff" stroke="#24344a" stroke-width="1.5"/><text x="56" y="56" font-size="12">+</text><text x="76" y="86" font-size="12">−</text>
+  ${ar(82, 62, 118, 62)}<text x="88" y="56" font-size="12">εk</text>
+  ${box(120, 38, 140, 48, 'algorithme', CORS[S4.cor].nom + (o.sat ? ' + saturation' : ''), 'num')}
+  ${ar(260, 62, 290, 62)}<text x="263" y="56" font-size="12">uk</text>
+  ${box(292, 38, 120, 48, 'CNA / MLI', 'bloqueur B0', 'conv')}
+  ${ar(412, 62, 470, 62)}<text x="430" y="56" font-size="12">u(t)</text>
+  ${box(472, 30, 260, 64, 'procédé (fil rouge)', 'G(p) = 2 / [(1+0,5p)(1+0,1p)(1+0,02p)]', 'proc')}
+  ${ar(732, 62, 800, 62)}<text x="806" y="66" font-size="13">y(t)</text><circle cx="770" cy="62" r="3" fill="#24344a"/>
+  <line x1="770" y1="62" x2="770" y2="160" stroke="#24344a" stroke-width="1.6"/>
+  ${o.pa ? `<text x="776" y="118" font-size="11.5" fill="#b3261e">+ parasite ${o.pf} Hz</text>` : ''}${o.br ? `<text x="776" y="134" font-size="11.5" fill="#b3261e">+ bruit</text>` : ''}
+  ${ar(770, 160, 632, 160)}
+  ${box(520, 136, 110, 48, 'filtre RC', hasF ? 'fc = ' + o.fc + ' Hz' : '(absent)', hasF ? 'conv' : 'off')}
+  ${ar(520, 160, 412, 160)}
+  ${box(292, 136, 120, 48, 'échantillonneur', 'Te', 'conv')}
+  ${ar(292, 160, 260, 160)}
+  ${box(140, 136, 120, 48, 'CAN', o.nb ? o.nb + ' bits, q = ' + fmtS(q * 1000, 2) + '·10⁻³' : 'idéal', o.nb ? 'conv' : 'off')}
+  <line x1="140" y1="160" x2="72" y2="160" stroke="#24344a" stroke-width="1.6"/>${ar(72, 160, 72, 74)}<text x="78" y="130" font-size="12">ym,k</text>
+  </svg>`;
+}
+function drawT4(recompute = true) {
+  const o = opt4(), cor = S4.cor, P = S4.P[cor], tf = CORS[cor].tf;
+  o.wf = 2 * Math.PI * o.fc;
+  // affichages conditionnels
+  $('r_nb').classList.toggle('dis', !$('l_qon').checked); $('r_pf').classList.toggle('dis', !o.pa); $('r_fc').classList.toggle('dis', !o.aa);
+  $('r_um').classList.toggle('dis', !o.sat); $('r_aw').style.opacity = (o.sat && (cor === 'PI' || cor === 'PID')) ? 1 : .4;
+  $('r_df').style.opacity = $('r_dm').style.opacity = (cor === 'PD' || cor === 'PID') ? 1 : .4;
+  if (recompute) {
+    S4.sim = simLoop({ cor, P, tf, ...o });
+    S4.ref = simLoop({ cor, P, tf, Te: 1e-4 });
+    S4.tf = tf;
+  }
+  const sim = S4.sim, ref = S4.ref, me = metrics(sim, tf), mr = metrics(ref, tf);
+  // marges
+  const mg = margins(cor, P, { dfilt: o.dfilt, aa: o.aa, wf: o.wf });
+  const tauK = CORS[cor].tauK, tau = tauK * o.Te + o.tc * o.Te;
+  const Mnum = mg.Mphi - deg(mg.wc * tau);
+  const Telim = (mg.Mphi * Math.PI / 180) / (mg.wc * (tauK + o.tc));
+  const fc0 = mg.wc / (2 * Math.PI), ratio = (1 / o.Te) / fc0;
+  $('svg4').innerHTML = svg4(o, mg);
+  // KPIs
+  const k = (l, v, s, cl = '') => `<div class="kpi"><div class="l">${l}</div><div class="v ${cl}">${v}</div><div class="s">${s}</div></div>`;
+  $('kpi4').innerHTML =
+    k('Marge de phase continue', fmt(mg.Mphi, 0) + '°', 'ω<sub>c0</sub> = ' + fmtS(mg.wc, 3) + ' rad/s' + (o.aa ? ' (avec filtre RC)' : '')) +
+    k('Retard équivalent τ', fmtS(tau * 1000, 3) + ' ms', (tauK === 1 ? 'T<sub>e</sub> (bloqueur + dérivée)' : 'T<sub>e</sub>/2 (bloqueur)') + (o.tc ? ' + τ<sub>c</sub>' : '')) +
+    k('M<sub>φ</sub> numérique prévue', fmt(Mnum, 0) + '°', 'perte ω<sub>c0</sub> τ = ' + fmt(deg(mg.wc * tau), 1) + '°', Mnum <= 0 ? 'ko' : Mnum < 30 ? 'warn' : 'ok') +
+    k('T<sub>e</sub> limite (M<sub>φ</sub> = 0)', fmtS(Telim * 1000, 3) + ' ms', 'pour τ<sub>c</sub> = ' + Math.round(o.tc * 100) + ' % de T<sub>e</sub>') +
+    k('f<sub>e</sub> / (ω<sub>c0</sub>/2π)', fmt(ratio, 0), 'conseillé : 30 à 100', ratio < 15 ? 'ko' : ratio < 30 ? 'warn' : 'ok') +
+    k('Dépassement D<sub>1</sub>', me.unstable || me.growing ? '—' : fmt(me.D1, 0) + ' %', 'continu : ' + fmt(mr.D1, 0) + ' %', me.unstable || me.growing ? 'ko' : '') +
+    k('Temps de réponse 5 %', me.unstable || me.growing ? '—' : (me.settled ? fmtS(me.t5, 2) + ' s' : '> ' + fmt(tf, 1) + ' s'), 'continu : ' + fmtS(mr.t5, 2) + ' s', me.unstable || me.growing ? 'ko' : '');
+  // bandeau
+  const b = $('ban4');
+  const ali = o.pa && o.pf > 1 / o.Te / 2 ? Math.abs(aliasOf(o.pf, 1 / o.Te)) : null;
+  const notes = [];
+  if (me.unstable || me.growing) { b.className = 'bandeau ko'; notes.push(`✗ Boucle <b>instable</b> : la période d'échantillonnage (ou le temps de calcul) introduit trop de retard. Le modèle à retard prévoyait M<sub>φ</sub> ≈ ${fmt(Mnum, 0)}°.`); }
+  else if (Mnum < 25) { b.className = 'bandeau warn'; notes.push(`⚠ Boucle stable mais peu amortie : M<sub>φ</sub> ≈ ${fmt(Mnum, 0)}° au lieu de ${fmt(mg.Mphi, 0)}° en continu. Le correcteur n'est plus celui qu'on a réglé.`); }
+  else { b.className = 'bandeau ok'; notes.push(`✓ Comportement proche du continu : perte de marge de ${fmt(deg(mg.wc * tau), 1)}° seulement.`); }
+  if (ali !== null && !me.unstable && ali < fc0 * 3 && !o.aa) b.className = 'bandeau warn';
+  if (ali !== null && !(me.unstable)) notes.push(`<br>Repliement : le parasite à ${o.pf} Hz est échantillonné à ${fmtS(1 / o.Te, 3)} Hz &lt; 2 × ${o.pf} Hz ; le calculateur le voit à <b>${fmtS(ali, 3)} Hz</b>${ali < fc0 * 3 ? ', dans la bande passante de la boucle : il passe dans la sortie !' : '.'}${o.aa ? ' Le filtre RC l\'atténue.' : ' Essayer le filtre anti-repliement.'}`);
+  if (o.nb && (cor === 'PD' || cor === 'PID') && !o.dfilt) notes.push(`<br>Un quantum de mesure fait sauter la commande de K<sub>d</sub> q / T<sub>e</sub> = ${fmtS(P.Kd * 2 / Math.pow(2, o.nb) / o.Te, 3)} : la dérivée amplifie la quantification.`);
+  if (o.aa) notes.push(`<br>Le filtre RC ajoute ${fmt(deg(Math.atan(mg.wc / o.wf)), 0)}° de retard de phase à ω<sub>c0</sub> : f<sub>c</sub> doit rester grande devant ω<sub>c0</sub>/2π = ${fmtS(fc0, 2)} Hz.`);
+  b.innerHTML = notes.join('');
+  // récurrence
+  $('rec4').innerHTML = `<b>1. Acquérir</b> y<sub>m,k</sub> (CAN${o.nb ? ' ' + o.nb + ' bits' : ''}) &nbsp; <b>2. Calculer</b> ε<sub>k</sub> = y<sub>c</sub> − y<sub>m,k</sub> puis :<br>` + recurrenceHTML(cor, P, o.Te, o) +
+    (o.sat ? `<br>u<sub>k</sub> limitée à ± ${fmt(o.umax, 1)}` : '') + `<br><b>3. Écrire</b> u<sub>k</sub> (MLI), maintenue jusqu'à t<sub>k+1</sub>` + (o.tc ? ` — appliquée ${fmtS(o.tc * o.Te * 1000, 3)} ms après l'acquisition` : '');
+  drawT4plots(mg, tau, o);
+}
+function drawT4plots(mg, tau, o) {
+  const sim = S4.sim, ref = S4.ref, tf = S4.tf, cur = S4.playing ? S4.cur : S4.cur;
+  const nShow = S4.playing ? Math.min(sim.T.length, Math.floor(cur / sim.h) + 1) : sim.T.length;
+  const ser = [{ x: [0, tf], y: [1, 1], color: COL.rouge, dash: [5, 4], w: 1 }];
+  S4.mem.forEach((mm, i) => ser.push({ x: mm.T, y: mm.Y, color: MEMCOL[i % 5], w: 1.6, dash: [6, 3] }));
+  ser.push({ x: ref.T, y: ref.Y, color: COL.gris, w: 3 });
+  if (o.pa || o.br) ser.push({ x: sim.T, y: sim.YM, color: '#c7b8e0', w: 1, n: nShow });
+  ser.push({ x: sim.T, y: sim.Y, color: COL.bleu, w: 2, n: nShow });
+  let ymax = 1.6; for (const v of sim.Y) if (isFinite(v) && v > ymax) ymax = v; ymax = Math.min(ymax * 1.05, 2.5);
+  plot($('cv4y'), { xmin: 0, xmax: tf, ymin: -0.1, ymax, xlabel: 't (s)', ylabel: 'y / yc', series: ser, cursor: cur,
+    texts: sim.unstable ? [{ px: 0.5, py: 0.1, text: 'INSTABLE', color: COL.rouge, bold: true, size: 16, align: 'center', base: 'top' }] : [] });
+  // légende
+  $('lg4').innerHTML = `<span><i style="border-color:${COL.gris};border-top-width:4px"></i>${CORS[S4.cor].nom} continu (référence)</span><span><i style="border-color:${COL.bleu}"></i>boucle numérique</span>` +
+    ((o.pa || o.br) ? `<span><i style="border-color:#c7b8e0"></i>mesure (avec parasite)</span>` : '') +
+    S4.mem.map((mm, i) => `<span><i class="d" style="border-color:${MEMCOL[i % 5]}"></i>${mm.lab}</span>`).join('');
+  // commande : échelle robuste (sans le coup de dérivée initial)
+  const nk = sim.uk.length; let lo = 0, hi = 0;
+  for (let i = Math.min(2, nk - 1); i < nk; i++) { const v = sim.uk[i]; if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (sim.unstable) { lo = Math.max(lo, -100); hi = Math.min(hi, 100); }
+  const pad = (hi - lo) * 0.1 || 1;
+  const texts = []; if (nk && (sim.uk[0] > hi + pad || sim.uk[0] < lo - pad)) texts.push({ x: 0, py: 0.02, text: '  ↑ u₀ = ' + fmtS(sim.uk[0], 3) + ' (coup de dérivée, hors échelle)', base: 'top', color: COL.rouge, size: 11 });
+  plot($('cv4u'), { xmin: 0, xmax: tf, ymin: lo - pad, ymax: hi + pad, xlabel: 't (s)', ylabel: 'commande u', cursor: cur, texts,
+    hlines: o.sat ? [{ v: o.umax, color: COL.rouge, dash: [5, 4] }, { v: -o.umax, color: COL.rouge, dash: [5, 4] }] : [],
+    series: [{ x: sim.T, y: sim.U, color: COL.rouge, w: 1.4, n: nShow }] });
+  drawZoom(o);
+  // Bode
+  const W = [], G = [], Pc = [], Pn = [], we = 2 * Math.PI / o.Te;
+  for (let i = 0; i <= 500; i++) { const w = Math.pow(10, -1 + 4 * i / 500); const [m, ph] = loopFR(S4.cor, S4.P[S4.cor], w, o);
+    W.push(w); G.push(20 * Math.log10(m)); Pc.push(deg(ph)); Pn.push(w <= we / 2 ? deg(ph - w * tau) : NaN); }
+  const [glo, ghi] = range([G], undefined, 0.05);
+  plot($('cv4bg'), { xmin: 0.1, xmax: 1000, xlog: true, ymin: Math.max(glo, -80), ymax: Math.min(ghi, 80), ylabel: 'gain (dB)', mb: 22,
+    hlines: [{ v: 0, color: '#7d8794' }], vlines: [{ v: mg.wc, color: COL.bleu, dash: [3, 3] }, { v: we / 2, color: COL.violet, dash: [6, 4], w: 1.5 }],
+    series: [{ x: W, y: G, color: COL.bleu, w: 2 }] });
+  const phc = 180 - mg.Mphi, phn = phc + deg(mg.wc * tau);
+  const pr = plot($('cv4bp'), { xmin: 0.1, xmax: 1000, xlog: true, ymin: -360, ymax: 0, ystep: 45, ylabel: 'phase (°)', xlabel: 'ω (rad/s)',
+    hlines: [{ v: -180, color: COL.rouge, w: 1.2 }], vlines: [{ v: mg.wc, color: COL.bleu, dash: [3, 3] }, { v: we / 2, color: COL.violet, dash: [6, 4], w: 1.5 }],
+    texts: [{ x: we / 2, py: 0.02, text: ' ωe/2', color: COL.violet, base: 'top', bold: true }],
+    series: [{ x: W, y: Pc, color: COL.gris, w: 2.4 }, { x: W, y: Pn, color: COL.bleu, w: 2 }] });
+  if (pr && isFinite(mg.wc)) { const { X, Y, c } = pr; const x = X(mg.wc);
+    c.lineWidth = 3; c.strokeStyle = COL.gris; c.beginPath(); c.moveTo(x - 4, Y(-180)); c.lineTo(x - 4, Y(-phc)); c.stroke();
+    c.strokeStyle = COL.bleu; c.beginPath(); c.moveTo(x + 4, Y(-180)); c.lineTo(x + 4, Y(Math.max(-360, -phn))); c.stroke();
+    c.font = '600 12px system-ui'; c.fillStyle = COL.gris; c.textAlign = 'right'; c.fillText(fmt(mg.Mphi, 0) + '°', x - 8, Y(-180) - 14);
+    c.fillStyle = (180 - phn) > 0 ? COL.bleu : COL.rouge; c.textAlign = 'left'; c.fillText(fmt(180 - phn, 0) + '°', x + 8, Y(-180) + 16); }
+  // Mphi(Te)
+  drawMphiTe(mg, o);
+}
+function drawZoom(o) {
+  const sim = S4.sim, Te = sim.Te, cur = S4.cur;
+  const t0 = Math.max(0, cur - 8 * Te), t1 = t0 + 11 * Te;
+  const i0 = Math.max(0, Math.floor(t0 / sim.h) - 1), i1 = Math.min(sim.T.length, Math.ceil(t1 / sim.h) + 2);
+  const T = sim.T.slice(i0, i1), Y = sim.Y.slice(i0, i1), U = sim.U.slice(i0, i1), YM = sim.YM.slice(i0, i1);
+  const ks = []; for (let k = 0; k < sim.tk.length; k++) if (sim.tk[k] >= t0 - 1e-9 && sim.tk[k] <= t1) ks.push(k);
+  const tk = ks.map(k => sim.tk[k]), ymk = ks.map(k => sim.ymk[k]), uk = ks.map(k => sim.uk[k]), tw = ks.map(k => sim.tw[k]);
+  const [ylo, yhi] = range([Y, ymk, (o.pa || o.br) ? YM : []], undefined, 0.15);
+  const bands = tk.map((t, j) => ({ x0: t, x1: Math.max(tw[j], t + Te * 0.04), color: 'rgba(246,217,176,.75)' }));
+  const xf = v => fmtS(v * 1000, 4) + ' ms';
+  plot($('cv4zy'), { xmin: t0, xmax: t1, ymin: ylo, ymax: yhi, ylabel: 'mesure', mb: 22, xfmt: xf, nx: 6, bands,
+    vlines: tk.map(t => ({ v: t, color: '#dfe6f0' })),
+    series: [((o.pa || o.br) ? { x: T, y: YM, color: '#c7b8e0', w: 1.2 } : { x: [], y: [], color: '#000' }), { x: T, y: Y, color: COL.gris, w: 2.6 }, { x: tk, y: ymk, color: COL.bleu, type: 'stem', base: ylo, r: 4 }] });
+  const [ulo, uhi] = range([U, uk], undefined, 0.15);
+  plot($('cv4zu'), { xmin: t0, xmax: t1, ymin: ulo, ymax: uhi, ylabel: 'commande', xlabel: 't', xfmt: xf, nx: 6, bands,
+    vlines: tk.map(t => ({ v: t, color: '#dfe6f0' })),
+    series: [{ x: T, y: U, color: COL.rouge, w: 2 }, { x: tw, y: uk, color: COL.rouge, type: 'points', r: 4 }] });
+}
+function drawMphiTe(mg, o) {
+  const tauK = CORS[S4.cor].tauK, Tes = [], Ms = [];
+  for (let i = 0; i <= 200; i++) { const Te = 30e-3 * i / 200; Tes.push(Te * 1000); Ms.push(mg.Mphi - deg(mg.wc * (tauK + o.tc) * Te)); }
+  const Mn = mg.Mphi - deg(mg.wc * (tauK + o.tc) * o.Te);
+  const pts = S4.mphiPts || [];
+  plot($('cv4m'), { xmin: 0, xmax: 30, ymin: -60, ymax: Math.max(90, mg.Mphi + 10), ystep: 15, xlabel: 'Te (ms)', ylabel: 'Mφ numérique (°)',
+    bands: [{ x0: 0, x1: 30, y0: -60, y1: 0, color: 'rgba(179,38,30,.08)' }, { x0: 0, x1: 30, y0: 0, y1: 30, color: 'rgba(199,106,0,.06)' }],
+    hlines: [{ v: 0, color: COL.rouge, w: 1.2 }, { v: mg.Mphi, color: COL.gris, dash: [4, 4] }],
+    texts: [{ px: 0.99, y: -45, text: 'instable', color: COL.rouge, align: 'right', bold: true }, { px: 0.99, y: mg.Mphi, text: 'continu ' + fmt(mg.Mphi, 0) + '°', align: 'right', color: '#5b6470', base: 'bottom' },
+      { x: o.Te * 1000, y: Mn, text: '  Te = ' + fmtS(o.Te * 1000, 3) + ' ms : ' + fmt(Mn, 0) + '°', color: COL.bleu, bold: true, base: 'bottom' }],
+    series: [{ x: Tes, y: Ms, color: COL.bleu, w: 2 }, { x: pts.map(p => p[0]), y: pts.map(p => p[1] - deg(mg.wc * o.tc * p[0] / 1000)), color: COL.orange, type: 'points', r: 4, n: o.aa ? 0 : pts.length }, { x: [o.Te * 1000], y: [Mn], color: COL.bleu, type: 'points', r: 6 }] });
+}
+// mesure de la marge réelle de la boucle échantillonnée : on cherche le gain critique de K... approché par le retard pur critique
+// (on simule pour quelques Te la boucle avec un retard supplémentaire et on cherche l'instabilité) : trop coûteux ; on mesure plutôt D1.
+function initT4() {
+  const seg = $('seg4');
+  ['P', 'PI', 'PD', 'PID', 'AV'].forEach(c => { const b = document.createElement('button'); b.textContent = CORS[c].nom; b.dataset.c = c;
+    b.onclick = () => selectCor4(c); seg.appendChild(b); });
+  const re = () => drawT4();
+  bind('l_Te', 'o_lTe', v => fmt(v, 1) + ' ms', re); bind('l_tc', 'o_ltc', v => v + ' %', re); bind('l_nb', 'o_lnb', v => v + ' bits', re);
+  bind('l_br', 'o_lbr', v => fmt(v, 3), re); bind('l_pa', 'o_lpa', v => fmt(v, 2), re); bind('l_pf', 'o_lpf', v => v + ' Hz', re);
+  bind('l_fc', 'o_lfc', v => v + ' Hz', re); bind('l_um', 'o_lum', v => fmt(v, 1), re);
+  ['l_qon', 'l_aa', 'l_sat', 'l_aw', 'l_df', 'l_dm'].forEach(id => $(id).addEventListener('change', re));
+  $('l_cur').addEventListener('input', () => { S4.cur = +$('l_cur').value / 1000 * S4.tf; drawT4(false); });
+  $('b4mem').onclick = () => { const o = opt4(); S4.mem.push({ T: S4.sim.T.slice(), Y: S4.sim.Y.slice(), lab: `${CORS[S4.cor].nom}, Te = ${fmtS(o.Te * 1000, 3)} ms${o.tc ? ', τc ' + Math.round(o.tc * 100) + ' %' : ''}${o.nb ? ', ' + o.nb + ' bits' : ''}` });
+    if (S4.mem.length > 5) S4.mem.shift(); drawT4(false); };
+  $('b4clr').onclick = () => { S4.mem = []; drawT4(false); };
+  $('b4play').onclick = () => { if (S4.playing) { S4.playing = false; $('b4play').textContent = '▶ Animer la réponse'; drawT4(false); return; }
+    S4.playing = true; S4.cur = 0; $('b4play').textContent = '⏸ Pause'; let last = performance.now();
+    const step = now => { if (!S4.playing) return; const dt = (now - last) / 1000; last = now; S4.cur += dt * S4.tf / 10;
+      if (S4.cur >= S4.tf) { S4.cur = S4.tf; S4.playing = false; $('b4play').textContent = '▶ Animer la réponse'; }
+      $('l_cur').value = S4.cur / S4.tf * 1000; drawT4(false); if (S4.playing) requestAnimationFrame(step); };
+    requestAnimationFrame(step); };
+  // expériences guidées
+  const EXP = [
+    { t: '① Influence de Te sur le PID', cor: 'PID', s: { Te: 5 }, txt: 'Le PID du fil rouge (ω<sub>c0</sub> = 50 rad/s, M<sub>φ</sub> = 45°) est discrétisé avec T<sub>e</sub> = 5 ms. <b>Faites varier T<sub>e</sub></b> de 1 à 20 ms en mémorisant quelques courbes : à 5 ms le dépassement double, vers 16 ms la boucle devient instable. Comparez avec le point bleu sur la courbe M<sub>φ</sub>(T<sub>e</sub>).' },
+    { t: '② P contre PID : qui craint le plus Te ?', cor: 'P', s: { Te: 10 }, txt: 'Avec le correcteur P (ω<sub>c0</sub> = 10 rad/s), T<sub>e</sub> = 10 ms ne fait perdre que ω<sub>c0</sub> T<sub>e</sub>/2 ≈ 3°. Passez au PID avec la même T<sub>e</sub> : la boucle est 5 fois plus rapide et le retard compte double (dérivée) : perte ≈ 29°. <b>Le choix de T<sub>e</sub> dépend de ω<sub>c0</sub>.</b>' },
+    { t: '③ Temps de calcul du calculateur', cor: 'PID', s: { Te: 5, tc: 100 }, txt: 'Ici la commande calculée n\'est appliquée qu\'au top d\'horloge suivant (τ<sub>c</sub> = T<sub>e</sub>). Regardez le chronogramme : la bande orange (calcul) décale l\'écriture. Ramenez τ<sub>c</sub> à 0 % et comparez : <b>tout délai entre lecture et écriture s\'ajoute au retard de la boucle</b>.' },
+    { t: '④ Shannon dans la boucle : parasite repliée', cor: 'PID', s: { Te: 5, pa: 0.05, pf: 190 }, txt: 'Un parasite à 190 Hz (vibration, hacheur…) s\'ajoute à la mesure. Échantillonné à 200 Hz, il est <b>replié à 10 Hz</b> : une fréquence que la boucle sait suivre ! La sortie se met à osciller. Cochez le <b>filtre anti-repliement</b> (f<sub>c</sub> = 40 Hz), puis essayez T<sub>e</sub> = 1 ms : le parasite n\'est plus replié.' },
+    { t: '⑤ Quantification et action dérivée', cor: 'PID', s: { Te: 1, qon: true, nb: 8 }, txt: 'CAN de 8 bits sur 0 à 2 : q = 7,8·10⁻³. Avec T<sub>e</sub> = 1 ms, chaque saut d\'un quantum fait varier la commande de K<sub>d</sub> q / T<sub>e</sub> ≈ 14 ! Observez la commande. Essayez 12 bits, puis cochez la <b>dérivée filtrée</b>.' },
+    { t: '⑥ Saturation et anti-emballement (PI)', cor: 'PI', s: { Te: 5, sat: true, um: 1 }, txt: 'La commande du PI est limitée à ±1 (il faut 0,5 en régime permanent). Sans précaution, l\'intégrale continue de croître pendant la saturation : fort dépassement. Cochez <b>anti-emballement</b> : on n\'intègre plus quand la commande est saturée dans le sens de l\'écart.' },
+    { t: '⑦ Coup de dérivée sur l\'échelon', cor: 'PID', s: { Te: 2, sat: true, um: 10 }, txt: 'À l\'instant de l\'échelon, la dérivée de l\'écart vaut y<sub>c</sub>/T<sub>e</sub> : la commande sature. Cochez <b>dérivée sur la mesure seule</b> : même stabilité, mais réponse plus douce au changement de consigne.' },
+  ];
+  EXP.forEach((e, i) => { const b = document.createElement('button'); b.textContent = e.t; b.onclick = () => {
+    [...$('pre4').children].forEach(x => x.classList.remove('on')); b.classList.add('on');
+    const s = e.s; $('l_Te').value = s.Te ?? 5; $('l_tc').value = s.tc ?? 0; $('l_qon').checked = !!s.qon; $('l_nb').value = s.nb ?? 10;
+    $('l_br').value = 0; $('l_pa').value = s.pa ?? 0; $('l_pf').value = s.pf ?? 190; $('l_aa').checked = false; $('l_fc').value = 40;
+    $('l_sat').checked = !!s.sat; $('l_um').value = s.um ?? 5; $('l_aw').checked = false; $('l_df').checked = false; $('l_dm').checked = false;
+    ['l_Te', 'l_tc', 'l_nb', 'l_br', 'l_pa', 'l_pf', 'l_fc', 'l_um'].forEach(id => $(id).dispatchEvent(new Event('input')));
+    S4.mem = []; $('exp4').style.display = ''; $('exp4').innerHTML = '<b>' + e.t + '</b><br>' + e.txt; selectCor4(e.cor); }; $('pre4').appendChild(b); });
+  selectCor4('PID');
+}
+function selectCor4(c) {
+  S4.cor = c; [...$('seg4').children].forEach(x => x.classList.toggle('on', x.dataset.c === c)); S4.P[c] = S4.P[c] || {};
+  paramsUI($('par4'), c, S4.P[c], () => { computePts(); drawT4(); }); $('note4').innerHTML = NOTES[c];
+  S4.cur = Math.min(S4.cur, CORS[c].tf); computePts(); drawT4();
+}
+// points « mesurés » : marge de phase réelle de la boucle échantillonnée, estimée en cherchant le retard supplémentaire critique
+// (on simule la boucle numérique avec un retard de calcul croissant jusqu'à l'instabilité : Mφ_réelle ≈ ωc0 × retard critique)
+function computePts() {
+  const cor = S4.cor, P = S4.P[cor]; const mg = margins(cor, P, {}); S4.mphiPts = [];
+  if (!isFinite(mg.wc)) return;
+  // retard critique total pour la boucle continue : Mφ/ωc ; pour la boucle numérique à Te, on cherche le retard pur ajouté qui
+  // rend la boucle oscillante, par dichotomie sur des simulations courtes.
+  const Tes = [1, 3, 5, 8, 10, 12, 15, 20].map(v => v / 1000).filter(Te => Te * mg.wc < 2.5);
+  for (const Te of Tes) {
+    const crit = critDelay(cor, P, Te, mg);
+    if (crit === null) continue;
+    S4.mphiPts.push([Te * 1000, deg(mg.wc * crit)]);
+  }
+}
+function critDelay(cor, P, Te, mg) {
+  // marge de retard : plus petit retard pur ajouté (multiple de Te/8) rendant la boucle instable ; Mφ ≈ ωc × marge de retard
+  const tf = Math.min(4, 60 / mg.wc);
+  const unst = dl => { const s = simLoopDelay(cor, P, Te, dl, tf); return s; };
+  if (unst(0)) { // déjà instable : chercher le « retard négatif » impossible -> marge négative estimée par extrapolation
+    return null; }
+  let lo = 0, hi = 2 * mg.Mphi * Math.PI / 180 / mg.wc + Te;
+  if (!unst(hi)) return null;
+  for (let it = 0; it < 12; it++) { const mid = (lo + hi) / 2; if (unst(mid)) hi = mid; else lo = mid; }
+  return (lo + hi) / 2;
+}
+function simLoopDelay(cor, P, Te, dl, tf) {
+  // boucle numérique + retard pur dl sur la commande ; renvoie true si l'oscillation ne s'amortit pas
+  const h = Math.min(Te / Math.max(1, Math.ceil(Te / 2.5e-4)), 2.5e-4), m = Math.round(Te / h), d = Math.round(dl / h);
+  const C = makeCor(cor, P, Te, {}); const N = Math.round(tf / h);
+  let x = [0, 0, 0]; const buf = new Float64Array(d + 1); let u = 0, uk = 0;
+  const der = (s, uu) => [(KG * uu - s[0]) / TAU[0], (s[0] - s[1]) / TAU[1], (s[1] - s[2]) / TAU[2]];
+  let a1 = 0, a2 = 0; const n1 = Math.floor(N * 0.5), n2 = Math.floor(N * 0.75);
+  let mx1 = -1e9, mn1 = 1e9, mx2 = -1e9, mn2 = 1e9;
+  for (let i = 0; i <= N; i++) {
+    if (i % m === 0) uk = C(1 - x[2], x[2]).us;
+    buf[i % (d + 1)] = uk; u = d ? buf[(i + 1) % (d + 1)] : uk; if (i < d) u = 0;
+    if (Math.abs(x[2]) > 50) return true;
+    if (i >= n1 && i < n2) { mx1 = Math.max(mx1, x[2]); mn1 = Math.min(mn1, x[2]); }
+    if (i >= n2) { mx2 = Math.max(mx2, x[2]); mn2 = Math.min(mn2, x[2]); }
+    const k1 = der(x, u), x2 = x.map((v, j) => v + h / 2 * k1[j]), k2 = der(x2, u), x3 = x.map((v, j) => v + h / 2 * k2[j]), k3 = der(x3, u),
+      x4 = x.map((v, j) => v + h * k3[j]), k4 = der(x4, u); x = x.map((v, j) => v + h / 6 * (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]));
+  }
+  return (mx2 - mn2) >= 0.98 * (mx1 - mn1) && (mx2 - mn2) > 1e-3;
+}
+
+// ================================================================= navigation
+const drawers = { t1: () => { drawT1(); wheelText(); if (!S1.raf) S1.raf = requestAnimationFrame(loopT1); }, t2: drawT2, t3: drawT3, t4: () => drawT4(false) };
+$('tabs').addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return;
+  [...$('tabs').children].forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === b.dataset.t));
+  drawers[b.dataset.t](); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const t = document.querySelector('section.tab.on').id; drawers[t](); }, 120); });
+initT1(); initT2(); initT3(); initT4();
+drawers.t1();
+</script>
+</body>
+</html>

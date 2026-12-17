@@ -1,0 +1,24 @@
+% g9 Black -- généré par gen_gamme.py
+\begin{tikzpicture}
+\begin{axis}[blackS,xmin=-225,xmax=-90,ymin=-60,ymax=60,ytick distance=20]
+  \addplot[iso] table[x=p,y=g]{data/nichols_1.dat};
+  \addplot[iso] table[x=p,y=g]{data/nichols_2p3.dat};
+  \addplot[iso] table[x=p,y=g]{data/nichols_6.dat};
+  \addplot[iso] table[x=p,y=g]{data/nichols_12.dat};
+  \addplot[courbe] table[x=p,y=g]{data/g9_black.dat};
+  \draw[ref] (axis cs:-180,-60)--(axis cs:-180,60); \draw[ref] (axis cs:-225,0)--(axis cs:-90,0);
+  \node[ptw] at (axis cs:-174.52,48.00){}; \node[wlab] at (axis cs:-174.52,48.00){0{,}2};
+  \node[ptw] at (axis cs:-166.54,32.30){}; \node[wlab] at (axis cs:-166.54,32.30){0{,}5};
+  \node[ptw] at (axis cs:-154.58,20.97){}; \node[wlab] at (axis cs:-154.58,20.97){1};
+  \node[ptw] at (axis cs:-137.29,10.96){}; \node[wlab] at (axis cs:-137.29,10.96){2};
+  \node[ptw] at (axis cs:-117.51,0.60){}; \node[wlab] at (axis cs:-117.51,0.60){5};
+  \node[ptw] at (axis cs:-112.62,-6.02){}; \node[wlab] at (axis cs:-112.62,-6.02){10};
+  \node[ptw] at (axis cs:-117.51,-12.64){}; \node[wlab] at (axis cs:-117.51,-12.64){20};
+  \node[ptw] at (axis cs:-137.29,-23.00){}; \node[wlab] at (axis cs:-137.29,-23.00){50};
+  \node[ptw] at (axis cs:-154.58,-33.01){}; \node[wlab] at (axis cs:-154.58,-33.01){100};
+  \node[ptw] at (axis cs:-166.54,-44.35){}; \node[wlab] at (axis cs:-166.54,-44.35){200};
+\ifcorrige
+  \draw[corarr] (axis cs:-180,0)--(axis cs:-116.69,0) node[corlab,midway,above]{$M_\varphi\approx63$°};
+\fi
+\end{axis}
+\end{tikzpicture}
